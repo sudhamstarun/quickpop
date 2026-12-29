@@ -3,7 +3,7 @@
 [![CI](https://github.com/sudhamstarun/paneopen/actions/workflows/ci.yml/badge.svg)](https://github.com/sudhamstarun/paneopen/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Click a `file://` link in any macOS terminal, open it right inside your active `tmux` + Neovim pane.**
+**Click a file link from Claude Code or Codex, open it in your active `tmux` + Neovim pane—not a stray GUI app.**
 
 <!-- TODO: Drop a 5-second screen recording at docs/demo.gif and uncomment:
 ![paneopen demo](docs/demo.gif)
@@ -45,42 +45,17 @@ PaneOpen.app (native Swift, LSUIElement = true, exits after 3s idle)
 
 ---
 
-## Install (2 Commands)
+## Install
 
 Requires **macOS 13+** (Apple Silicon or Intel), `tmux`, and `nvim` (0.7+). Zero external runtime dependencies (`duti` / `nvr` not required).
 
 ```bash
-# 1. Download & verify the 692 KB universal macOS release into /Applications/PaneOpen.app (~2s)
+# 1. Install the 692 KB universal macOS app + CLI into /Applications/PaneOpen.app (~2s)
 curl -fsSL https://raw.githubusercontent.com/sudhamstarun/paneopen/main/scripts/install.sh | bash
 
 # 2. Guided setup: enables tmux OSC 8 hyperlinks, backs up prior handlers, registers core UTIs
 paneopen setup
 ```
-
-<details>
-<summary>Alternative: Homebrew Cask</summary>
-
-```bash
-brew trust sudhamstarun/tap
-brew install --cask --no-quarantine sudhamstarun/tap/paneopen
-paneopen setup
-```
-
-</details>
-
-<details>
-<summary>Alternative: Build from source</summary>
-
-Requires Apple Command Line Tools (`swift`).
-
-```bash
-git clone https://github.com/sudhamstarun/paneopen.git
-cd paneopen
-make install
-paneopen setup
-```
-
-</details>
 
 > **What happens during `paneopen setup`?**
 > 1. Offers to add `set -as terminal-features ",*:hyperlinks"` to `~/.tmux.conf` (and apply it live) so `tmux` stops stripping OSC 8 hyperlinks.
@@ -205,7 +180,6 @@ Then restart your `tmux` server (or run `tmux set -as terminal-features ",*:hype
 ```bash
 paneopen uninstall    # restores every original macOS handler from backup
 rm -rf /Applications/PaneOpen.app /usr/local/bin/paneopen ~/.local/bin/paneopen
-# (or `brew uninstall --cask paneopen` if installed via Homebrew)
 ```
 
 ## License
