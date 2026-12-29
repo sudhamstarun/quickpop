@@ -1,0 +1,353 @@
+import AppKit
+import Foundation
+import PaneOpenCore
+
+private let version = "0.1.0"
+
+@main
+struct PaneOpenCLI {
+    static func main() {
+        let args = Array(CommandLine.arguments.dropFirst())
+        guard let command = args.first else {
+            printHelp()
+            exit(0)
+        }
+
+        let subArgs = Array(args.dropFirst())
+
+        switch command {
+        case "install":
+            runInstall(args: subArgs)
+        case "uninstall":
+            runUninstall(args: subArgs)
+        case "status":
+            runStatus()
+        case "doctor":
+            runDoctor()
+        case "open":
+            runOpen(args: subArgs)
+        case "config":
+            runConfig(args: subArgs)
+        case "logs":
+            runLogs(args: subArgs)
+        case "-h", "--help", "help":
+            printHelp()
+        case "-v", "--version", "version":
+            print("paneopen \(version)")
+        default:
+            fputs("error: unknown command '\(command)'\n\n", stderr)
+            printHelp()
+            exit(1)
+        }
+    }
+
+    // MARK: - Subcommands
+
+    private static func runInstall(args: [String]) {
+        var dryRun = false
+        var useFullPreset = false
+        var customTargets: [String] = []
+
+        var i = 0
+        while i < args.count {
+            let arg = args[i]
+            switch arg {
+            case "--dry-run":
+                dryRun = true
+            case "--full":
+                useFullPreset = true
+            case "--uti", "--ext":
+                if i + 1 < args.count {
+                    customTargets.append(args[i + 1])
+                    i += 1
+                } else {
+                    fputs("error: \(arg) requires a value\n", stderr)
+                    exit(1)
+                }
+            default:
+                fputs("error: unknown option '\(arg)'\n", stderr)
+                exit(1)
+            }
+            i += 1
+        }
+
+        let runner = SystemCommandRunner()
+        let registry = HandlerRegistry(runner: runner)
+        let targets: [String]
+        if !customTargets.isEmpty {
+            targets = customTargets
+        } else if useFullPreset {
+            targets = HandlerRegistry.fullTargets
+        } else {
+            targets = HandlerRegistry.defaultTargets
+        }
+
+        if NSWorkspace.shared.urlForApplication(withBundleIdentifier: PaneOpenConfig.bundleIdentifier) == nil {
+            fputs("warning: PaneOpen.app (\(PaneOpenConfig.bundleIdentifier)) is not yet indexed by LaunchServices.\n", stderr)
+            fputs("         Run 'make install' first so /Applications/PaneOpen.app is installed and registered.\n", stderr)
+        }
+
+        if !dryRun {
+            print("Registering \(targets.count) UTI(s)/extension(s) with 'editor' role (macOS may prompt to confirm each change)...")
+        }
+
+        do {
+            let report = try registry.install(targets: targets, dryRun: dryRun)
+            let prefix = dryRun ? "[dry-run] " : ""
+            print("\(prefix)Backed up \(report.backedUpCount) prior editor handlers to \(report.backupPath)")
+            print("\(prefix)Registered \(report.registered.count) UTIs/extensions with editor role -> \(PaneOpenConfig.bundleIdentifier)")
+            if !report.failed.isEmpty {
+                print("\nFailed (\(report.failed.count)):")
+                for item in report.failed {
+                    print("  - \(item.target): \(item.error)")
+                }
+            }
+        } catch {
+            fputs("error: \(error.localizedDescription)\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func runUninstall(args: [String]) {
+        let dryRun = args.contains("--dry-run")
+        let runner = SystemCommandRunner()
+        let registry = HandlerRegistry(runner: runner)
+
+        do {
+            let report = try registry.uninstall(dryRun: dryRun)
+            if !report.backupFound {
+                print("No handler backup found at \(PaneOpenConfig.defaultBackupURL.path). Nothing to restore.")
+                return
+            }
+
+            let prefix = dryRun ? "[dry-run] " : ""
+            print("\(prefix)Restored \(report.restored.count) editor handler(s):")
+            for item in report.restored {
+                print("  - \(item.target) -> \(item.bundleID)")
+            }
+            if !report.failed.isEmpty {
+                print("\nFailed to restore (\(report.failed.count)):")
+                for item in report.failed {
+                    print("  - \(item.target) (\(item.bundleID)): \(item.error)")
+                }
+            }
+        } catch {
+            fputs("error: \(error.localizedDescription)\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func runStatus() {
+        let runner = SystemCommandRunner()
+        let config = PaneOpenConfig.load()
+        let logger = PaneOpenLogger(debugEnabled: config.debugLog)
+        let registry = HandlerRegistry(runner: runner)
+        let tmux = TmuxController(runner: runner, config: config, logger: logger)
+        let nvim = NeovimController(runner: runner, config: config, logger: logger)
+
+        print("paneopen \(version)")
+        print("Config: \(PaneOpenConfig.defaultConfigURL.path) (\(FileManager.default.fileExists(atPath: PaneOpenConfig.defaultConfigURL.path) ? "present" : "defaults"))")
+        print("Backup: \(PaneOpenConfig.defaultBackupURL.path) (\(FileManager.default.fileExists(atPath: PaneOpenConfig.defaultBackupURL.path) ? "present" : "none"))")
+
+        let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: PaneOpenConfig.bundleIdentifier)
+        print("App:    \(appURL?.path ?? "not registered with LaunchServices")")
+
+        print("\nSample UTI handlers (editor role):")
+        for uti in ["public.plain-text", "public.source-code", "net.daringfireball.markdown", "public.json", "public.swift-source", "public.python-script"] {
+            let current = registry.currentEditorHandler(for: uti) ?? "(none)"
+            print("  \(uti.padding(toLength: 30, withPad: " ", startingAt: 0)) -> \(current)")
+        }
+
+        print("\nActive tmux state:")
+        if let client = tmux.mostRecentClient() {
+            print("  Client: \(client.name) (session=\(client.session), term=\(client.termName), pid=\(client.pid))")
+            let panes = tmux.listPanes(session: client.session, scope: config.reuseNvim)
+            if let instance = nvim.findReusableInstance(in: panes) {
+                print("  Neovim: reusable pane \(instance.pane.paneId) (pid=\(instance.pid), socket=\(instance.socketPath))")
+            } else {
+                print("  Neovim: no running nvim pane in \(config.reuseNvim.rawValue) scope (will open new \(config.splitDirection.rawValue) split)")
+            }
+        } else {
+            print("  No attached tmux clients (will use fallback_app=\(config.fallbackApp))")
+        }
+    }
+
+    private static func runDoctor() {
+        let runner = SystemCommandRunner()
+        let config = PaneOpenConfig.load()
+        let logger = PaneOpenLogger(debugEnabled: config.debugLog)
+        let tmux = TmuxController(runner: runner, config: config, logger: logger)
+        let nvim = NeovimController(runner: runner, config: config, logger: logger)
+        let registry = HandlerRegistry(runner: runner)
+        let fallback = FallbackOpener(runner: runner, config: config, logger: logger)
+
+        var ok = true
+        func check(_ label: String, _ passed: Bool, _ detail: String) {
+            let mark = passed ? "[OK]" : "[!!]"
+            print("\(mark) \(label): \(detail)")
+            if !passed { ok = false }
+        }
+
+        let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: PaneOpenConfig.bundleIdentifier)
+        check("PaneOpen.app", appURL != nil, appURL?.path ?? "Not found by LaunchServices (run 'make install')")
+
+        let dutiPath = registry.dutiExecutable()
+        check("duti", dutiPath != nil, dutiPath ?? "Not found (brew install duti)")
+
+        let tmuxPath = tmux.tmuxExecutable()
+        check("tmux", tmuxPath != nil, tmuxPath ?? "Not found")
+
+        let editorPath = runner.findExecutable(named: config.editor, override: config.editor == "nvim" ? config.nvimBin : nil)
+        check("editor (\(config.editor))", editorPath != nil, editorPath ?? "Not found")
+
+        let clients = tmux.listAttachedClients()
+        if let top = TmuxController.selectMostRecentClient(clients) {
+            check("tmux client", true, "\(clients.count) attached; most recent = \(top.name) (session \(top.session))")
+            if let hyperlinks = tmux.hasHyperlinksEnabled() {
+                if hyperlinks {
+                    check("tmux hyperlinks", true, "OSC 8 hyperlinks enabled in terminal-features")
+                } else {
+                    print("[!!] tmux hyperlinks: disabled — tmux strips OSC 8 hyperlinks by default!")
+                    print("     Add to ~/.tmux.conf:  set -as terminal-features \",*:hyperlinks\"")
+                    print("     Then restart tmux (or run: tmux set -as terminal-features \",*:hyperlinks\")")
+                    ok = false
+                }
+            }
+            let terminal = TerminalResolver(runner: runner, config: config, logger: logger).resolveTerminal(for: top)
+            check("terminal", terminal != nil, terminal.map { "\($0.displayName) (\($0.bundleIdentifier ?? "pid \($0.processIdentifier ?? 0)"))" } ?? "Could not auto-detect")
+            let panes = tmux.listPanes(session: top.session, scope: config.reuseNvim)
+            if let inst = nvim.findReusableInstance(in: panes) {
+                check("nvim socket", true, "Pane \(inst.pane.paneId) -> \(inst.socketPath)")
+            } else {
+                print("[--] nvim socket: none active in \(config.reuseNvim.rawValue) scope (new splits will be used)")
+            }
+        } else {
+            print("[--] tmux client: none attached right now")
+        }
+
+        let sampleTarget = OpenTarget(path: "/tmp/sample.txt", rawInput: "/tmp/sample.txt")
+        let fb = fallback.resolveFallbackBundleID(for: sampleTarget)
+        check("fallback app", fb != nil || config.fallbackApp == "none", fb ?? "none")
+
+        if !ok {
+            exit(1)
+        }
+    }
+
+    private static func runOpen(args: [String]) {
+        var dryRun = false
+        var targets: [String] = []
+
+        for arg in args {
+            if arg == "--dry-run" {
+                dryRun = true
+            } else {
+                targets.append(arg)
+            }
+        }
+
+        guard !targets.isEmpty else {
+            fputs("error: usage: paneopen open [--dry-run] <file-or-url>...\n", stderr)
+            exit(1)
+        }
+
+        let config = PaneOpenConfig.load()
+        let logger = PaneOpenLogger(debugEnabled: config.debugLog)
+        let router = Router(config: config, logger: logger)
+        let cwd = FileManager.default.currentDirectoryPath
+
+        var exitCode: Int32 = 0
+        var terminalToFocus: TerminalTarget?
+
+        for raw in targets {
+            guard let parsed = TargetParser.parse(raw: raw, baseDirectory: cwd) else {
+                fputs("error: unable to parse target '\(raw)'\n", stderr)
+                exitCode = 1
+                continue
+            }
+
+            let outcome = router.route(target: parsed, dryRun: dryRun)
+            print(outcome.summary)
+            if case .failed = outcome {
+                exitCode = 1
+            }
+            if !dryRun, let term = outcome.terminalToFocus {
+                terminalToFocus = term
+            }
+        }
+
+        if let terminal = terminalToFocus {
+            // Focus on main thread before exiting
+            MainActor.assumeIsolated {
+                _ = TerminalResolver.activate(terminal)
+            }
+        }
+
+        exit(exitCode)
+    }
+
+    private static func runConfig(args: [String]) {
+        let action = args.first ?? "path"
+        let url = PaneOpenConfig.defaultConfigURL
+
+        switch action {
+        case "path":
+            print(url.path)
+        case "show":
+            if let text = try? String(contentsOf: url, encoding: .utf8) {
+                print(text)
+            } else {
+                print("# No config file at \(url.path); using defaults:\n")
+                print(PaneOpenConfig.defaultTOMLTemplate)
+            }
+        case "init":
+            if FileManager.default.fileExists(atPath: url.path) {
+                print("Config already exists at \(url.path)")
+                return
+            }
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try PaneOpenConfig.defaultTOMLTemplate.write(to: url, atomically: true, encoding: .utf8)
+                print("Created default config at \(url.path)")
+            } catch {
+                fputs("error: could not write config: \(error.localizedDescription)\n", stderr)
+                exit(1)
+            }
+        default:
+            fputs("error: usage: paneopen config [path|show|init]\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func runLogs(args: [String]) {
+        var count = 50
+        if let idx = args.firstIndex(of: "--lines"), idx + 1 < args.count, let n = Int(args[idx + 1]), n > 0 {
+            count = n
+        }
+        if let recent = PaneOpenLogger.readRecentLines(count: count) {
+            print(recent)
+        } else {
+            print("No log file at \(PaneOpenLogger.defaultLogFileURL.path). Enable debug_log = true in config.toml.")
+        }
+    }
+
+    private static func printHelp() {
+        print("""
+        paneopen \(version) — open clicked macOS file:// links in your active tmux + Neovim session
+
+        USAGE:
+          paneopen <command> [options]
+
+        COMMANDS:
+          install [--dry-run] [--full] [--uti <uti>]  Register core text/code UTIs via duti (editor role) with backup
+          uninstall [--dry-run]               Restore previously backed-up editor handlers
+          status                              Show current UTI handlers and active tmux/nvim target
+          doctor                              Verify PaneOpen.app, duti, tmux, nvim, and fallback setup
+          open [--dry-run] <file-or-url>...   Open file(s) using paneopen's tmux/nvim/fallback router
+          config [path|show|init]             Inspect or initialize ~/.config/paneopen/config.toml
+          logs [--lines N]                    Show recent log lines from ~/Library/Logs/paneopen.log
+          --version                           Print version
+          --help                              Show this help
+        """)
+    }
+}
