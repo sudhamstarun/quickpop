@@ -69,4 +69,13 @@ struct FallbackAndRegistryTests {
             #expect(!list.contains("public.folder"))
         }
     }
+
+    @Test func resolveUTIFromExtensionsAndRawUTIs() {
+        let registry = HandlerRegistry(runner: SystemCommandRunner())
+        #expect(registry.resolveUTI(for: "public.plain-text") == "public.plain-text")
+        #expect(registry.resolveUTI(for: ".swift") == "public.swift-source")
+        #expect(registry.resolveUTI(for: ".json") == "public.json")
+        #expect(registry.resolveUTI(for: ".md") != nil)
+        #expect(registry.resolveUTI(for: ".rs") != nil)
+    }
 }

@@ -143,14 +143,6 @@ public struct HandlerRegistry: Sendable {
     }
 
     public func install(targets: [String] = HandlerRegistry.defaultTargets, dryRun: Bool = false) throws -> HandlerInstallReport {
-        guard let duti = dutiExecutable() else {
-            throw NSError(
-                domain: "PaneOpen.HandlerRegistry",
-                code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "'duti' not found. Install it with: brew install duti"]
-            )
-        }
-
         var currentHandlers: [String: String] = [:]
         for target in targets {
             if let current = currentEditorHandler(for: target) {
@@ -177,13 +169,10 @@ public struct HandlerRegistry: Sendable {
                 registered.append(target)
                 continue
             }
-            // Modern macOS ignores `all` for many UTIs; `editor` role sticks reliably.
-            let res = runner.run(executable: duti, arguments: ["-s", bundleID, target, "editor"])
-            if res.succeeded {
-                registered.append(target)
+            if let error = setEditorHandler(bundleID: bundleID, for: target) {
+                failed.append((target, error))
             } else {
-                let errMsg = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-                failed.append((target, errMsg.isEmpty ? "exit code \(res.exitCode)" : errMsg))
+                registered.append(target)
             }
         }
 
@@ -196,14 +185,6 @@ public struct HandlerRegistry: Sendable {
     }
 
     public func uninstall(dryRun: Bool = false) throws -> HandlerUninstallReport {
-        guard let duti = dutiExecutable() else {
-            throw NSError(
-                domain: "PaneOpen.HandlerRegistry",
-                code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "'duti' not found. Install it with: brew install duti"]
-            )
-        }
-
         guard let backup = Self.loadBackup(from: backupURL) else {
             return HandlerUninstallReport(restored: [], failed: [], backupFound: false)
         }
@@ -223,16 +204,48 @@ public struct HandlerRegistry: Sendable {
                 continue
             }
 
-            let res = runner.run(executable: duti, arguments: ["-s", originalBundleID, target, "editor"])
-            if res.succeeded {
-                restored.append((target, originalBundleID))
+            if let error = setEditorHandler(bundleID: originalBundleID, for: target) {
+                failed.append((target, originalBundleID, error))
             } else {
-                let errMsg = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-                failed.append((target, originalBundleID, errMsg.isEmpty ? "exit code \(res.exitCode)" : errMsg))
+                restored.append((target, originalBundleID))
             }
         }
 
         return HandlerUninstallReport(restored: restored, failed: failed, backupFound: true)
+    }
+
+    /// Sets the LaunchServices `editor` role handler natively via CoreServices
+    /// (same API `duti -s <bundle-id> <uti> editor` calls, with zero external dependency).
+    private func setEditorHandler(bundleID: String, for target: String) -> String? {
+        if let uti = resolveUTI(for: target) {
+            let status = LSSetDefaultRoleHandlerForContentType(
+                uti as CFString,
+                .editor,
+                bundleID as CFString
+            )
+            if status == noErr {
+                return nil
+            }
+            // Fallback to duti if installed and CoreServices returned an error
+            if let duti = dutiExecutable() {
+                let res = runner.run(executable: duti, arguments: ["-s", bundleID, target, "editor"])
+                if res.succeeded {
+                    return nil
+                }
+            }
+            return "LSSetDefaultRoleHandlerForContentType failed (OSStatus \(status))"
+        }
+
+        if let duti = dutiExecutable() {
+            let res = runner.run(executable: duti, arguments: ["-s", bundleID, target, "editor"])
+            if res.succeeded {
+                return nil
+            }
+            let errMsg = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+            return errMsg.isEmpty ? "duti exit code \(res.exitCode)" : errMsg
+        }
+
+        return "Could not resolve UTI for '\(target)'"
     }
 
     // MARK: - Pure Backup Merge & Persistence
@@ -275,7 +288,7 @@ public struct HandlerRegistry: Sendable {
         try data.write(to: url, options: .atomic)
     }
 
-    private func resolveUTI(for target: String) -> String? {
+    public func resolveUTI(for target: String) -> String? {
         if target.hasPrefix(".") {
             let ext = String(target.dropFirst())
             return UTType(filenameExtension: ext)?.identifier

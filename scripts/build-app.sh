@@ -60,7 +60,7 @@ if [[ "$INSTALL_MODE" == "install" ]]; then
     ln -sf "$TARGET_APP/Contents/MacOS/paneopen" "$BIN_INSTALL_DIR/paneopen"
     echo "==> Installed CLI symlink: $BIN_INSTALL_DIR/paneopen"
     echo ""
-    echo "Done! Next step: run 'paneopen install' to register text/code file handlers."
+    echo "Done! Next step: run 'paneopen setup' to enable tmux hyperlinks and register file handlers."
 else
     echo "==> Built $APP_BUNDLE"
 fi

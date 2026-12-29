@@ -16,6 +16,8 @@ struct PaneOpenCLI {
         let subArgs = Array(args.dropFirst())
 
         switch command {
+        case "setup":
+            runSetup(args: subArgs)
         case "install":
             runInstall(args: subArgs)
         case "uninstall":
@@ -42,6 +44,82 @@ struct PaneOpenCLI {
     }
 
     // MARK: - Subcommands
+
+    private static func runSetup(args: [String]) {
+        let dryRun = args.contains("--dry-run")
+        let skipTmux = args.contains("--no-tmux")
+        let assumeYes = args.contains("--yes") || args.contains("-y")
+        let useFull = args.contains("--full")
+
+        let runner = SystemCommandRunner()
+        let config = PaneOpenConfig.load()
+        let logger = PaneOpenLogger(debugEnabled: config.debugLog)
+        let tmux = TmuxController(runner: runner, config: config, logger: logger)
+
+        print("paneopen setup")
+        print("--------------")
+
+        // Step 1: Ensure tmux OSC 8 hyperlinks are enabled
+        if !skipTmux {
+            let tmuxConfURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tmux.conf")
+            let existingConf = (try? String(contentsOf: tmuxConfURL, encoding: .utf8)) ?? ""
+            let confHasHyperlinks = existingConf.lowercased().contains("hyperlinks")
+            let serverHasHyperlinks = tmux.hasHyperlinksEnabled() ?? false
+
+            if confHasHyperlinks && serverHasHyperlinks {
+                print("[1/3] tmux OSC 8 hyperlinks already enabled.")
+            } else {
+                var shouldConfigure = assumeYes
+                if !assumeYes && !dryRun {
+                    print("[1/3] tmux strips OSC 8 hyperlinks by default.")
+                    print("      Add 'set -as terminal-features \",*:hyperlinks\"' to ~/.tmux.conf? [Y/n] ", terminator: "")
+                    fflush(stdout)
+                    let reply = (readLine() ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    shouldConfigure = reply.isEmpty || reply == "y" || reply == "yes"
+                }
+
+                if dryRun {
+                    print("[dry-run] Would ensure 'set -as terminal-features \",*:hyperlinks\"' in ~/.tmux.conf")
+                } else if shouldConfigure {
+                    if !confHasHyperlinks {
+                        let snippet = "\n# Enable OSC 8 clickable hyperlinks (for paneopen)\nset -as terminal-features \",*:hyperlinks\"\n"
+                        let updated = existingConf + snippet
+                        try? updated.write(to: tmuxConfURL, atomically: true, encoding: .utf8)
+                        print("      Added hyperlinks setting to ~/.tmux.conf")
+                    }
+                    if let tmuxBin = tmux.tmuxExecutable() {
+                        let res = runner.run(
+                            executable: tmuxBin,
+                            arguments: tmux.socketArguments() + ["set", "-as", "terminal-features", ",*:hyperlinks"]
+                        )
+                        if res.succeeded {
+                            print("      Applied to running tmux server (reattach client if links aren't underlined yet).")
+                        }
+                    }
+                } else {
+                    print("      Skipped ~/.tmux.conf update.")
+                }
+            }
+        }
+
+        // Step 2: Register core text/code UTIs natively via CoreServices (editor role)
+        print("\n[2/3] Registering file handlers...")
+        var installArgs: [String] = []
+        if dryRun { installArgs.append("--dry-run") }
+        if useFull { installArgs.append("--full") }
+        runInstall(args: installArgs)
+
+        // Step 3: Run doctor and print clickable test link
+        print("\n[3/3] Checking environment...")
+        runDoctor(exitOnFailure: false)
+
+        if !dryRun {
+            let samplePath = PaneOpenConfig.defaultBackupURL.path
+            let linkFile = FileManager.default.fileExists(atPath: samplePath) ? samplePath : "/etc/hosts"
+            print("\nTry Cmd+Clicking this link right now:")
+            print("  \u{001B}]8;;file://\(linkFile)\u{001B}\\Click to test paneopen (\(URL(fileURLWithPath: linkFile).lastPathComponent))\u{001B}]8;;\u{001B}\\")
+        }
+    }
 
     private static func runInstall(args: [String]) {
         var dryRun = false
@@ -172,13 +250,12 @@ struct PaneOpenCLI {
         }
     }
 
-    private static func runDoctor() {
+    private static func runDoctor(exitOnFailure: Bool = true) {
         let runner = SystemCommandRunner()
         let config = PaneOpenConfig.load()
         let logger = PaneOpenLogger(debugEnabled: config.debugLog)
         let tmux = TmuxController(runner: runner, config: config, logger: logger)
         let nvim = NeovimController(runner: runner, config: config, logger: logger)
-        let registry = HandlerRegistry(runner: runner)
         let fallback = FallbackOpener(runner: runner, config: config, logger: logger)
 
         var ok = true
@@ -191,8 +268,7 @@ struct PaneOpenCLI {
         let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: PaneOpenConfig.bundleIdentifier)
         check("PaneOpen.app", appURL != nil, appURL?.path ?? "Not found by LaunchServices (run 'make install')")
 
-        let dutiPath = registry.dutiExecutable()
-        check("duti", dutiPath != nil, dutiPath ?? "Not found (brew install duti)")
+        check("handlers API", true, "native macOS CoreServices (no duti required)")
 
         let tmuxPath = tmux.tmuxExecutable()
         check("tmux", tmuxPath != nil, tmuxPath ?? "Not found")
@@ -229,7 +305,7 @@ struct PaneOpenCLI {
         let fb = fallback.resolveFallbackBundleID(for: sampleTarget)
         check("fallback app", fb != nil || config.fallbackApp == "none", fb ?? "none")
 
-        if !ok {
+        if !ok && exitOnFailure {
             exit(1)
         }
     }
@@ -339,15 +415,16 @@ struct PaneOpenCLI {
           paneopen <command> [options]
 
         COMMANDS:
-          install [--dry-run] [--full] [--uti <uti>]  Register core text/code UTIs via duti (editor role) with backup
-          uninstall [--dry-run]               Restore previously backed-up editor handlers
-          status                              Show current UTI handlers and active tmux/nvim target
-          doctor                              Verify PaneOpen.app, duti, tmux, nvim, and fallback setup
-          open [--dry-run] <file-or-url>...   Open file(s) using paneopen's tmux/nvim/fallback router
-          config [path|show|init]             Inspect or initialize ~/.config/paneopen/config.toml
-          logs [--lines N]                    Show recent log lines from ~/Library/Logs/paneopen.log
-          --version                           Print version
-          --help                              Show this help
+          setup [--yes] [--no-tmux] [--full]          Guided one-step setup (tmux hyperlinks + file handlers + doctor)
+          install [--dry-run] [--full] [--uti <uti>]  Register core text/code UTIs (editor role) with backup
+          uninstall [--dry-run]                       Restore previously backed-up editor handlers
+          status                                      Show current UTI handlers and active tmux/nvim target
+          doctor                                      Verify PaneOpen.app, tmux, hyperlinks, nvim, and fallback setup
+          open [--dry-run] <file-or-url>...           Open file(s) using paneopen's tmux/nvim/fallback router
+          config [path|show|init]                     Inspect or initialize ~/.config/paneopen/config.toml
+          logs [--lines N]                            Show recent log lines from ~/Library/Logs/paneopen.log
+          --version                                   Print version
+          --help                                      Show this help
         """)
     }
 }
