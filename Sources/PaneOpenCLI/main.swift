@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import PaneOpenCore
 
-private let version = "0.1.0"
+private let version = "0.1.1"
 
 @main
 struct PaneOpenCLI {
@@ -172,8 +172,24 @@ struct PaneOpenCLI {
         do {
             let report = try registry.install(targets: targets, dryRun: dryRun)
             let prefix = dryRun ? "[dry-run] " : ""
-            print("\(prefix)Backed up \(report.backedUpCount) prior editor handlers to \(report.backupPath)")
-            print("\(prefix)Registered \(report.registered.count) UTIs/extensions with editor role -> \(PaneOpenConfig.bundleIdentifier)")
+            print("\(prefix)Backed up \(report.backedUpCount) prior editor handler(s) to \(report.backupPath)")
+            if !report.skippedAlreadySet.isEmpty {
+                print("\(prefix)Already set (\(report.skippedAlreadySet.count)): \(report.skippedAlreadySet.joined(separator: ", "))")
+            }
+            if dryRun {
+                print("\(prefix)Would register \(report.registered.count) UTI(s)/extension(s) -> \(PaneOpenConfig.bundleIdentifier)")
+            } else {
+                print("Verified (\(report.verified.count)): \(report.verified.isEmpty ? "none" : report.verified.joined(separator: ", "))")
+            }
+            if !report.needsConfirmation.isEmpty {
+                print("\nNeeds Finder confirmation (\(report.needsConfirmation.count)) — macOS kept an existing app on these:")
+                for item in report.needsConfirmation {
+                    let e = item.editorHandler ?? "(none)"
+                    let a = item.allHandler ?? "(none)"
+                    print("  [!!] \(item.target) (editor=\(e), all=\(a))")
+                }
+                print("  Fix: right-click a matching file in Finder -> Get Info -> Open with: PaneOpen.app -> Change All...")
+            }
             if !report.failed.isEmpty {
                 print("\nFailed (\(report.failed.count)):")
                 for item in report.failed {
@@ -230,10 +246,16 @@ struct PaneOpenCLI {
         let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: PaneOpenConfig.bundleIdentifier)
         print("App:    \(appURL?.path ?? "not registered with LaunchServices")")
 
-        print("\nSample UTI handlers (editor role):")
-        for uti in ["public.plain-text", "public.source-code", "net.daringfireball.markdown", "public.json", "public.swift-source", "public.python-script"] {
-            let current = registry.currentEditorHandler(for: uti) ?? "(none)"
-            print("  \(uti.padding(toLength: 30, withPad: " ", startingAt: 0)) -> \(current)")
+        print("\nSample UTI handlers (editor / all role):")
+        for uti in HandlerRegistry.defaultTargets {
+            let editorHandler = registry.currentEditorHandler(for: uti) ?? "(none)"
+            let allHandler = registry.currentAllHandler(for: uti) ?? "(none)"
+            let label = uti.padding(toLength: 30, withPad: " ", startingAt: 0)
+            if editorHandler.caseInsensitiveCompare(allHandler) == .orderedSame {
+                print("  \(label) -> \(editorHandler)")
+            } else {
+                print("  \(label) -> editor=\(editorHandler)  all=\(allHandler)")
+            }
         }
 
         print("\nActive tmux state:")

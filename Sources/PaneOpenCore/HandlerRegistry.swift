@@ -14,8 +14,16 @@ public struct HandlerBackup: Codable, Sendable, Equatable {
     }
 }
 
+public enum HandlerVerificationState: Sendable, Equatable {
+    case verified
+    case needsConfirmation
+}
+
 public struct HandlerInstallReport: Sendable {
     public let registered: [String]
+    public let verified: [String]
+    public let skippedAlreadySet: [String]
+    public let needsConfirmation: [(target: String, editorHandler: String?, allHandler: String?)]
     public let failed: [(target: String, error: String)]
     public let backedUpCount: Int
     public let backupPath: String
@@ -32,8 +40,9 @@ public struct HandlerRegistry: Sendable {
     public let bundleID: String
     public let backupURL: URL
 
-    /// Minimal, high-leverage core parent UTIs (default for `paneopen install`).
-    /// Keeps macOS default-handler confirmation prompts to a minimum while covering most text/code files.
+    /// Minimal, high-leverage core parent UTIs + commonly overridden language UTIs
+    /// (default for `paneopen setup` / `paneopen install`).
+    /// Keeps macOS default-handler confirmation prompts low while covering most dev files.
     public static let defaultTargets: [String] = [
         "public.plain-text",
         "public.source-code",
@@ -41,6 +50,8 @@ public struct HandlerRegistry: Sendable {
         "public.json",
         "public.yaml",
         "public.shell-script",
+        "public.swift-source",
+        "public.python-script",
     ]
 
     /// Extended preset (`paneopen install --full`) covering language-specific UTIs and common dev extensions.
@@ -109,11 +120,10 @@ public struct HandlerRegistry: Sendable {
     }
 
     public func currentEditorHandler(for target: String) -> String? {
-        // Resolve extension (e.g. ".rs") to UTI if possible for LaunchServices lookup
-        if let uti = resolveUTI(for: target) {
-            if let handler = queryLSEditorHandler(uti: uti), !handler.isEmpty {
-                return handler
-            }
+        if let uti = resolveUTI(for: target),
+           let handler = queryLSRoleHandler(uti: uti, role: .editor),
+           !handler.isEmpty {
+            return handler
         }
 
         // Fallback to duti query
@@ -142,6 +152,22 @@ public struct HandlerRegistry: Sendable {
         return nil
     }
 
+    public func currentAllHandler(for target: String) -> String? {
+        guard let uti = resolveUTI(for: target) else { return nil }
+        return queryLSRoleHandler(uti: uti, role: .all)
+    }
+
+    public static func classifyInstallResult(
+        editorHandler: String?,
+        allHandler: String?,
+        bundleID: String
+    ) -> HandlerVerificationState {
+        let editorMatches = editorHandler?.caseInsensitiveCompare(bundleID) == .orderedSame
+        let allMatchesOrUnset = (allHandler == nil || allHandler!.isEmpty) ||
+            allHandler?.caseInsensitiveCompare(bundleID) == .orderedSame
+        return (editorMatches && allMatchesOrUnset) ? .verified : .needsConfirmation
+    }
+
     public func install(targets: [String] = HandlerRegistry.defaultTargets, dryRun: Bool = false) throws -> HandlerInstallReport {
         var currentHandlers: [String: String] = [:]
         for target in targets {
@@ -162,9 +188,19 @@ public struct HandlerRegistry: Sendable {
         }
 
         var registered: [String] = []
+        var verified: [String] = []
+        var skippedAlreadySet: [String] = []
+        var needsConfirmation: [(target: String, editorHandler: String?, allHandler: String?)] = []
         var failed: [(target: String, error: String)] = []
 
         for target in targets {
+            let preEditor = currentEditorHandler(for: target)
+            let preAll = currentAllHandler(for: target)
+            if Self.classifyInstallResult(editorHandler: preEditor, allHandler: preAll, bundleID: bundleID) == .verified {
+                skippedAlreadySet.append(target)
+                continue
+            }
+
             if dryRun {
                 registered.append(target)
                 continue
@@ -173,11 +209,21 @@ public struct HandlerRegistry: Sendable {
                 failed.append((target, error))
             } else {
                 registered.append(target)
+                let postEditor = currentEditorHandler(for: target)
+                let postAll = currentAllHandler(for: target)
+                if Self.classifyInstallResult(editorHandler: postEditor, allHandler: postAll, bundleID: bundleID) == .verified {
+                    verified.append(target)
+                } else {
+                    needsConfirmation.append((target: target, editorHandler: postEditor, allHandler: postAll))
+                }
             }
         }
 
         return HandlerInstallReport(
             registered: registered,
+            verified: verified,
+            skippedAlreadySet: skippedAlreadySet,
+            needsConfirmation: needsConfirmation,
             failed: failed,
             backedUpCount: merged.handlers.count,
             backupPath: backupURL.path
@@ -214,35 +260,47 @@ public struct HandlerRegistry: Sendable {
         return HandlerUninstallReport(restored: restored, failed: failed, backupFound: true)
     }
 
-    /// Sets the LaunchServices `editor` role handler natively via CoreServices
-    /// (same API `duti -s <bundle-id> <uti> editor` calls, with zero external dependency).
+    /// Sets the LaunchServices `editor` and `all` role handlers natively via CoreServices
+    /// (with zero external dependency). Setting `all` in addition to `editor` ensures
+    /// `file://` URL clicks resolved via `LSRolesMask.all` don't fall back to another app
+    /// (e.g., Zed still holding `viewer`/`all` on `public.shell-script` or `public.plain-text`).
     private func setEditorHandler(bundleID: String, for target: String) -> String? {
         if let uti = resolveUTI(for: target) {
-            let status = LSSetDefaultRoleHandlerForContentType(
+            let editorStatus = LSSetDefaultRoleHandlerForContentType(
                 uti as CFString,
                 .editor,
                 bundleID as CFString
             )
-            if status == noErr {
+            let allStatus = LSSetDefaultRoleHandlerForContentType(
+                uti as CFString,
+                .all,
+                bundleID as CFString
+            )
+            if editorStatus == noErr && allStatus == noErr {
                 return nil
             }
             // Fallback to duti if installed and CoreServices returned an error
             if let duti = dutiExecutable() {
-                let res = runner.run(executable: duti, arguments: ["-s", bundleID, target, "editor"])
-                if res.succeeded {
+                let resEditor = runner.run(executable: duti, arguments: ["-s", bundleID, target, "editor"])
+                let resAll = runner.run(executable: duti, arguments: ["-s", bundleID, target, "all"])
+                if resEditor.succeeded && resAll.succeeded {
                     return nil
                 }
             }
-            return "LSSetDefaultRoleHandlerForContentType failed (OSStatus \(status))"
+            if editorStatus != noErr {
+                return "LSSetDefaultRoleHandlerForContentType(editor) failed (OSStatus \(editorStatus))"
+            }
+            return "LSSetDefaultRoleHandlerForContentType(all) failed (OSStatus \(allStatus))"
         }
 
         if let duti = dutiExecutable() {
-            let res = runner.run(executable: duti, arguments: ["-s", bundleID, target, "editor"])
-            if res.succeeded {
+            let resEditor = runner.run(executable: duti, arguments: ["-s", bundleID, target, "editor"])
+            let resAll = runner.run(executable: duti, arguments: ["-s", bundleID, target, "all"])
+            if resEditor.succeeded || resAll.succeeded {
                 return nil
             }
-            let errMsg = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            return errMsg.isEmpty ? "duti exit code \(res.exitCode)" : errMsg
+            let errMsg = resEditor.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+            return errMsg.isEmpty ? "duti exit code \(resEditor.exitCode)" : errMsg
         }
 
         return "Could not resolve UTI for '\(target)'"
@@ -296,8 +354,8 @@ public struct HandlerRegistry: Sendable {
         return target
     }
 
-    private func queryLSEditorHandler(uti: String) -> String? {
-        guard let cfHandler = LSCopyDefaultRoleHandlerForContentType(uti as CFString, .editor) else {
+    private func queryLSRoleHandler(uti: String, role: LSRolesMask) -> String? {
+        guard let cfHandler = LSCopyDefaultRoleHandlerForContentType(uti as CFString, role) else {
             return nil
         }
         return cfHandler.takeRetainedValue() as String

@@ -70,6 +70,32 @@ struct FallbackAndRegistryTests {
         }
     }
 
+    @Test func classifyInstallResultChecksBothEditorAndAllRoles() {
+        #expect(HandlerRegistry.classifyInstallResult(
+            editorHandler: "dev.paneopen.PaneOpen",
+            allHandler: "dev.paneopen.PaneOpen",
+            bundleID: "dev.paneopen.PaneOpen"
+        ) == .verified)
+
+        #expect(HandlerRegistry.classifyInstallResult(
+            editorHandler: "dev.paneopen.PaneOpen",
+            allHandler: nil,
+            bundleID: "dev.paneopen.PaneOpen"
+        ) == .verified)
+
+        #expect(HandlerRegistry.classifyInstallResult(
+            editorHandler: "dev.paneopen.PaneOpen",
+            allHandler: "dev.zed.Zed",
+            bundleID: "dev.paneopen.PaneOpen"
+        ) == .needsConfirmation)
+
+        #expect(HandlerRegistry.classifyInstallResult(
+            editorHandler: "com.apple.dt.Xcode",
+            allHandler: "com.apple.dt.Xcode",
+            bundleID: "dev.paneopen.PaneOpen"
+        ) == .needsConfirmation)
+    }
+
     @Test func resolveUTIFromExtensionsAndRawUTIs() {
         let registry = HandlerRegistry(runner: SystemCommandRunner())
         #expect(registry.resolveUTI(for: "public.plain-text") == "public.plain-text")
