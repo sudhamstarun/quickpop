@@ -3,7 +3,7 @@
 [![CI](https://github.com/sudhamstarun/paneopen/actions/workflows/ci.yml/badge.svg)](https://github.com/sudhamstarun/paneopen/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Click a `file://` link in Ghostty, open it right inside your active `tmux` + Neovim pane.**
+**Click a `file://` link in any macOS terminal, open it right inside your active `tmux` + Neovim pane.**
 
 <!-- TODO: Drop a 5-second screen recording at docs/demo.gif and uncomment:
 ![paneopen demo](docs/demo.gif)
@@ -17,7 +17,7 @@ If you live in **Ghostty (or Alacritty / Kitty / WezTerm / iTerm2) + `tmux` + Ne
 
 1. Your AI agent outputs clickable `file://` links to files it just edited or found.
 2. You `Cmd+Click` a file to inspect it.
-3. Because Ghostty hands `file://` links straight to macOS LaunchServices, **macOS yanks you out of your terminal** and cold-boots Xcode, TextEdit, TeXShop, or Zed in a separate window.
+3. Because macOS terminals like Ghostty and Alacritty hand `file://` links straight to macOS LaunchServices, **macOS yanks you out of your terminal** and cold-boots Xcode, TextEdit, TeXShop, or Zed in a separate window.
 4. Meanwhile, your Neovim is already sitting in the `tmux` pane right next to the agent.
 
 **`paneopen` fixes that one paper cut.** It is a tiny, zero-Dock-icon (`LSUIElement = true`) native Swift `.app` bundle + CLI with zero external runtime dependencies—no Electron, no Python, no `nvr`, no `duti` needed.
@@ -27,7 +27,7 @@ If you live in **Ghostty (or Alacritty / Kitty / WezTerm / iTerm2) + `tmux` + Ne
 ## How It Works
 
 ```text
-Cmd+Click file:// link in Ghostty (or any terminal / macOS app)
+Cmd+Click file:// link in any macOS terminal (Ghostty, Alacritty, Kitty, WezTerm, iTerm2, etc.)
    │
    ▼
 PaneOpen.app (native Swift, LSUIElement = true, exits after 3s idle)
@@ -47,18 +47,26 @@ PaneOpen.app (native Swift, LSUIElement = true, exits after 3s idle)
 
 ## Install (2 Commands)
 
-Requires **macOS 13+** with Apple Command Line Tools (`swift`), `tmux`, and `nvim` (0.7+). No Homebrew dependencies required.
+Requires **macOS 13+** (Apple Silicon or Intel), `tmux`, and `nvim` (0.7+). Zero external runtime dependencies (`duti` / `nvr` not required).
+
+### Option A: Homebrew (recommended)
 
 ```bash
-# 1. Build, sign, and install /Applications/PaneOpen.app + the `paneopen` CLI
-curl -fsSL https://raw.githubusercontent.com/sudhamstarun/paneopen/main/scripts/install.sh | bash
+brew install --cask sudhamstarun/tap/paneopen
+paneopen setup
+```
 
-# 2. Guided setup: enables tmux OSC 8 hyperlinks, backs up prior handlers, registers core UTIs
+### Option B: Prebuilt binary installer (no Homebrew needed)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sudhamstarun/paneopen/main/scripts/install.sh | bash
 paneopen setup
 ```
 
 <details>
-<summary>Prefer building from a local clone?</summary>
+<summary>Option C: Build from source</summary>
+
+Requires Apple Command Line Tools (`swift`).
 
 ```bash
 git clone https://github.com/sudhamstarun/paneopen.git
@@ -190,7 +198,9 @@ Then restart your `tmux` server (or run `tmux set -as terminal-features ",*:hype
 ## Clean Uninstall
 
 ```bash
-paneopen uninstall    # restores every original macOS handler from backup
+paneopen uninstall                                   # restores every original macOS handler from backup
+brew uninstall --cask paneopen                       # if installed via Homebrew
+# or, if installed via install.sh / make install:
 rm -rf /Applications/PaneOpen.app /usr/local/bin/paneopen ~/.local/bin/paneopen
 ```
 

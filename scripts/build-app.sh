@@ -6,34 +6,73 @@ BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/PaneOpen.app"
 APP_INSTALL_DIR="${APP_DIR:-/Applications}"
 BIN_INSTALL_DIR="${BIN_DIR:-}"
-INSTALL_MODE="${1:-build}"
+MODE="${1:-build}"
+VERSION="${2:-}"
+UNIVERSAL="${UNIVERSAL:-0}"
 
-echo "==> Building release binaries (swift build -c release)..."
 cd "$ROOT_DIR"
-swift build -c release
 
-BIN_PATH="$(swift build -c release --show-bin-path)"
-APP_EXEC="$BIN_PATH/PaneOpenApp"
-CLI_EXEC="$BIN_PATH/paneopen"
+if [[ "$UNIVERSAL" == "1" || "$MODE" == "release" ]]; then
+    echo "==> Building universal release binaries (arm64 + x86_64 via lipo)..."
+    swift build -c release --triple arm64-apple-macosx13.0
+    swift build -c release --triple x86_64-apple-macosx13.0
 
-if [[ ! -x "$APP_EXEC" || ! -x "$CLI_EXEC" ]]; then
-    echo "error: expected binaries not found in $BIN_PATH" >&2
-    exit 1
+    ARM_BIN="$(swift build -c release --triple arm64-apple-macosx13.0 --show-bin-path)"
+    X86_BIN="$(swift build -c release --triple x86_64-apple-macosx13.0 --show-bin-path)"
+
+    echo "==> Assembling universal $APP_BUNDLE..."
+    rm -rf "$APP_BUNDLE"
+    mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
+    lipo -create "$ARM_BIN/PaneOpenApp" "$X86_BIN/PaneOpenApp" -output "$APP_BUNDLE/Contents/MacOS/PaneOpenApp"
+    lipo -create "$ARM_BIN/paneopen" "$X86_BIN/paneopen" -output "$APP_BUNDLE/Contents/MacOS/paneopen"
+else
+    echo "==> Building release binaries (swift build -c release)..."
+    swift build -c release
+    BIN_PATH="$(swift build -c release --show-bin-path)"
+    APP_EXEC="$BIN_PATH/PaneOpenApp"
+    CLI_EXEC="$BIN_PATH/paneopen"
+
+    if [[ ! -x "$APP_EXEC" || ! -x "$CLI_EXEC" ]]; then
+        echo "error: expected binaries not found in $BIN_PATH" >&2
+        exit 1
+    fi
+
+    echo "==> Assembling $APP_BUNDLE..."
+    rm -rf "$APP_BUNDLE"
+    mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
+    cp "$APP_EXEC" "$APP_BUNDLE/Contents/MacOS/PaneOpenApp"
+    cp "$CLI_EXEC" "$APP_BUNDLE/Contents/MacOS/paneopen"
 fi
 
-echo "==> Assembling $APP_BUNDLE..."
-rm -rf "$APP_BUNDLE"
-mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
-cp "$APP_EXEC" "$APP_BUNDLE/Contents/MacOS/PaneOpenApp"
-cp "$CLI_EXEC" "$APP_BUNDLE/Contents/MacOS/paneopen"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 printf "APPL????" > "$APP_BUNDLE/Contents/PkgInfo"
+
+if [[ -n "$VERSION" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP_BUNDLE/Contents/Info.plist"
+fi
 
 echo "==> Ad-hoc codesigning $APP_BUNDLE..."
 codesign --force --deep --sign - "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"
 
-if [[ "$INSTALL_MODE" == "install" ]]; then
+if [[ "$MODE" == "release" ]]; then
+    if [[ -z "$VERSION" ]]; then
+        VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_BUNDLE/Contents/Info.plist")"
+    fi
+    ZIP_NAME="PaneOpen-${VERSION}-macos.zip"
+    ZIP_PATH="$BUILD_DIR/$ZIP_NAME"
+    rm -f "$ZIP_PATH" "$BUILD_DIR/checksums.txt"
+
+    echo "==> Packaging $ZIP_PATH..."
+    ditto -c -k --keepParent "$APP_BUNDLE" "$ZIP_PATH"
+    (cd "$BUILD_DIR" && shasum -a 256 "$ZIP_NAME" > checksums.txt)
+
+    echo "==> Binary architectures:"
+    lipo -info "$APP_BUNDLE/Contents/MacOS/PaneOpenApp"
+    lipo -info "$APP_BUNDLE/Contents/MacOS/paneopen"
+    echo "==> Checksum:"
+    cat "$BUILD_DIR/checksums.txt"
+elif [[ "$MODE" == "install" ]]; then
     TARGET_APP="$APP_INSTALL_DIR/PaneOpen.app"
     echo "==> Installing app to $TARGET_APP..."
     mkdir -p "$APP_INSTALL_DIR"
