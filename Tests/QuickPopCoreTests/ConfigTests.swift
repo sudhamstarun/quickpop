@@ -1,10 +1,10 @@
 import Testing
-@testable import PaneOpenCore
+@testable import QuickPopCore
 
 @Suite("Config")
 struct ConfigTests {
     @Test func defaultConfigValues() {
-        let config = PaneOpenConfig()
+        let config = QuickPopConfig()
         #expect(config.reuseNvim == .window)
         #expect(config.splitDirection == .popup)
         #expect(config.editor == "nvim")
@@ -27,7 +27,7 @@ struct ConfigTests {
         tmux_socket = "/tmp/custom.sock"
         debug_log = true
         """
-        let config = PaneOpenConfig.parse(toml: toml)
+        let config = QuickPopConfig.parse(toml: toml)
         #expect(config.reuseNvim == .session)
         #expect(config.splitDirection == .auto)
         #expect(config.splitSize == "45%")
@@ -45,7 +45,7 @@ struct ConfigTests {
         reuse_nvim = "bogus"
         split_direction = "diagonal"
         """
-        let config = PaneOpenConfig.parse(toml: toml)
+        let config = QuickPopConfig.parse(toml: toml)
         #expect(config.reuseNvim == .window)
         #expect(config.splitDirection == .popup)
     }

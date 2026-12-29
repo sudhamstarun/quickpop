@@ -34,20 +34,20 @@ public enum RouteOutcome: Sendable, Equatable {
 }
 
 public struct Router: Sendable {
-    public let config: PaneOpenConfig
+    public let config: QuickPopConfig
     public let runner: CommandRunning
-    public let logger: PaneOpenLogger
+    public let logger: QuickPopLogger
     public let backupURL: URL
 
     public init(
-        config: PaneOpenConfig = PaneOpenConfig.load(),
+        config: QuickPopConfig = QuickPopConfig.load(),
         runner: CommandRunning = SystemCommandRunner(),
-        logger: PaneOpenLogger? = nil,
-        backupURL: URL = PaneOpenConfig.defaultBackupURL
+        logger: QuickPopLogger? = nil,
+        backupURL: URL = QuickPopConfig.defaultBackupURL
     ) {
         self.config = config
         self.runner = runner
-        self.logger = logger ?? PaneOpenLogger(debugEnabled: config.debugLog)
+        self.logger = logger ?? QuickPopLogger(debugEnabled: config.debugLog)
         self.backupURL = backupURL
     }
 

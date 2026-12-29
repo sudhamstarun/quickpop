@@ -2,18 +2,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "paneopen",
+    name: "quickpop",
     platforms: [
         .macOS(.v13),
     ],
     products: [
-        .library(name: "PaneOpenCore", targets: ["PaneOpenCore"]),
-        .executable(name: "PaneOpenApp", targets: ["PaneOpenApp"]),
-        .executable(name: "paneopen", targets: ["PaneOpenCLI"]),
+        .library(name: "QuickPopCore", targets: ["QuickPopCore"]),
+        .executable(name: "QuickPopApp", targets: ["QuickPopApp"]),
+        .executable(name: "quickpop", targets: ["QuickPopCLI"]),
     ],
     targets: [
         .target(
-            name: "PaneOpenCore",
+            name: "QuickPopCore",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("CoreServices"),
@@ -21,20 +21,20 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "PaneOpenApp",
-            dependencies: ["PaneOpenCore"],
+            name: "QuickPopApp",
+            dependencies: ["QuickPopCore"],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("Carbon"),
             ]
         ),
         .executableTarget(
-            name: "PaneOpenCLI",
-            dependencies: ["PaneOpenCore"]
+            name: "QuickPopCLI",
+            dependencies: ["QuickPopCore"]
         ),
         .testTarget(
-            name: "PaneOpenCoreTests",
-            dependencies: ["PaneOpenCore"]
+            name: "QuickPopCoreTests",
+            dependencies: ["QuickPopCore"]
         ),
     ]
 )

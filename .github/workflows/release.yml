@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   release-macos:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -37,11 +37,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          ZIP="build/PaneOpen-${{ steps.meta.outputs.version }}-macos.zip"
+          ZIP="build/QuickPop-${{ steps.meta.outputs.version }}-macos.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists; preserving published assets and checksums."
           else
             gh release create "$TAG" "$ZIP" build/checksums.txt \
-              --title "paneopen $TAG" \
+              --title "quickpop $TAG" \
               --generate-notes
           fi

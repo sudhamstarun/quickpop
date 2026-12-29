@@ -15,8 +15,8 @@ public struct TerminalTarget: Sendable, Equatable {
 
 public struct TerminalResolver: Sendable {
     public let runner: CommandRunning
-    public let config: PaneOpenConfig
-    public let logger: PaneOpenLogger
+    public let config: QuickPopConfig
+    public let logger: QuickPopLogger
 
     public static let knownTermNameBundleIDs: [(substring: String, bundleID: String, name: String)] = [
         ("ghostty", "com.mitchellh.ghostty", "Ghostty"),
@@ -38,7 +38,7 @@ public struct TerminalResolver: Sendable {
         "com.apple.Terminal",
     ]
 
-    public init(runner: CommandRunning, config: PaneOpenConfig, logger: PaneOpenLogger) {
+    public init(runner: CommandRunning, config: QuickPopConfig, logger: QuickPopLogger) {
         self.runner = runner
         self.config = config
         self.logger = logger

@@ -1,3 +1,4 @@
+import AppKit
 import CoreServices
 import Foundation
 import UniformTypeIdentifiers
@@ -41,7 +42,7 @@ public struct HandlerRegistry: Sendable {
     public let backupURL: URL
 
     /// Minimal, high-leverage core parent UTIs + commonly overridden language UTIs
-    /// (default for `paneopen setup` / `paneopen install`).
+    /// (default for `quickpop setup` / `quickpop install`).
     /// Keeps macOS default-handler confirmation prompts low while covering most dev files.
     public static let defaultTargets: [String] = [
         "public.plain-text",
@@ -54,7 +55,7 @@ public struct HandlerRegistry: Sendable {
         "public.python-script",
     ]
 
-    /// Extended preset (`paneopen install --full`) covering language-specific UTIs and common dev extensions.
+    /// Extended preset (`quickpop install --full`) covering language-specific UTIs and common dev extensions.
     /// Intentionally excludes public.html, images, PDFs, media, and folders.
     public static let fullTargets: [String] = [
         // Core text & code UTIs
@@ -107,8 +108,8 @@ public struct HandlerRegistry: Sendable {
 
     public init(
         runner: CommandRunning,
-        bundleID: String = PaneOpenConfig.bundleIdentifier,
-        backupURL: URL = PaneOpenConfig.defaultBackupURL
+        bundleID: String = QuickPopConfig.bundleIdentifier,
+        backupURL: URL = QuickPopConfig.defaultBackupURL
     ) {
         self.runner = runner
         self.bundleID = bundleID
@@ -157,15 +158,36 @@ public struct HandlerRegistry: Sendable {
         return queryLSRoleHandler(uti: uti, role: .all)
     }
 
+    /// Returns the bundle identifier of the app `NSWorkspace` actually launches for `target`.
+    /// This matches how macOS terminals (e.g. Ghostty) resolve `file://` URLs.
+    public func resolvedOpenBundleID(for target: String) -> String? {
+        guard let uti = resolveUTI(for: target),
+              let utType = UTType(uti),
+              let appURL = NSWorkspace.shared.urlForApplication(toOpen: utType),
+              let bundle = Bundle(url: appURL) else {
+            return nil
+        }
+        return bundle.bundleIdentifier
+    }
+
     public static func classifyInstallResult(
         editorHandler: String?,
         allHandler: String?,
-        bundleID: String
+        bundleID: String,
+        resolvedOpenHandler: String? = nil
     ) -> HandlerVerificationState {
         let editorMatches = editorHandler?.caseInsensitiveCompare(bundleID) == .orderedSame
         let allMatchesOrUnset = (allHandler == nil || allHandler!.isEmpty) ||
             allHandler?.caseInsensitiveCompare(bundleID) == .orderedSame
-        return (editorMatches && allMatchesOrUnset) ? .verified : .needsConfirmation
+        if editorMatches && allMatchesOrUnset {
+            return .verified
+        }
+        // When `LSCopyDefaultRoleHandlerForContentType(..., .all)` still displays a stale app
+        // even though macOS actually opens the UTI with `bundleID`, treat it as verified.
+        if editorMatches && resolvedOpenHandler?.caseInsensitiveCompare(bundleID) == .orderedSame {
+            return .verified
+        }
+        return .needsConfirmation
     }
 
     public func install(targets: [String] = HandlerRegistry.defaultTargets, dryRun: Bool = false) throws -> HandlerInstallReport {
@@ -196,7 +218,13 @@ public struct HandlerRegistry: Sendable {
         for target in targets {
             let preEditor = currentEditorHandler(for: target)
             let preAll = currentAllHandler(for: target)
-            if Self.classifyInstallResult(editorHandler: preEditor, allHandler: preAll, bundleID: bundleID) == .verified {
+            let preOpen = resolvedOpenBundleID(for: target)
+            if Self.classifyInstallResult(
+                editorHandler: preEditor,
+                allHandler: preAll,
+                bundleID: bundleID,
+                resolvedOpenHandler: preOpen
+            ) == .verified {
                 skippedAlreadySet.append(target)
                 continue
             }
@@ -211,7 +239,13 @@ public struct HandlerRegistry: Sendable {
                 registered.append(target)
                 let postEditor = currentEditorHandler(for: target)
                 let postAll = currentAllHandler(for: target)
-                if Self.classifyInstallResult(editorHandler: postEditor, allHandler: postAll, bundleID: bundleID) == .verified {
+                let postOpen = resolvedOpenBundleID(for: target)
+                if Self.classifyInstallResult(
+                    editorHandler: postEditor,
+                    allHandler: postAll,
+                    bundleID: bundleID,
+                    resolvedOpenHandler: postOpen
+                ) == .verified {
                     verified.append(target)
                 } else {
                     needsConfirmation.append((target: target, editorHandler: postEditor, allHandler: postAll))
@@ -276,6 +310,32 @@ public struct HandlerRegistry: Sendable {
                 .all,
                 bundleID as CFString
             )
+
+            let postEditor = queryLSRoleHandler(uti: uti, role: .editor)
+            let postAll = queryLSRoleHandler(uti: uti, role: .all)
+            if Self.classifyInstallResult(editorHandler: postEditor, allHandler: postAll, bundleID: bundleID) == .verified {
+                return nil
+            }
+
+            // On macOS 12+, NSWorkspace.setDefaultApplication updates the LaunchServices
+            // handler cleanly for UTIs where another app still holds the `all` role (e.g. Zed).
+            if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID),
+               let utType = UTType(uti) {
+                let sema = DispatchSemaphore(value: 0)
+                nonisolated(unsafe) var nsError: Error?
+                NSWorkspace.shared.setDefaultApplication(at: appURL, toOpen: utType) { error in
+                    nsError = error
+                    sema.signal()
+                }
+                _ = sema.wait(timeout: .now() + 15)
+                let afterEditor = queryLSRoleHandler(uti: uti, role: .editor)
+                let afterAll = queryLSRoleHandler(uti: uti, role: .all)
+                if nsError == nil &&
+                    Self.classifyInstallResult(editorHandler: afterEditor, allHandler: afterAll, bundleID: bundleID) == .verified {
+                    return nil
+                }
+            }
+
             if editorStatus == noErr && allStatus == noErr {
                 return nil
             }

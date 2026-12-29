@@ -1,16 +1,16 @@
 import Foundation
 
-public final class PaneOpenLogger: @unchecked Sendable {
+public final class QuickPopLogger: @unchecked Sendable {
     public let logFileURL: URL
     public let debugEnabled: Bool
     private let lock = NSLock()
 
     public static var defaultLogFileURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Logs/paneopen.log")
+            .appendingPathComponent("Library/Logs/quickpop.log")
     }
 
-    public init(logFileURL: URL = PaneOpenLogger.defaultLogFileURL, debugEnabled: Bool = false) {
+    public init(logFileURL: URL = QuickPopLogger.defaultLogFileURL, debugEnabled: Bool = false) {
         self.logFileURL = logFileURL
         self.debugEnabled = debugEnabled
     }

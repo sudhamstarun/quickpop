@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 
 public struct FallbackOpener: Sendable {
     public let runner: CommandRunning
-    public let config: PaneOpenConfig
-    public let logger: PaneOpenLogger
+    public let config: QuickPopConfig
+    public let logger: QuickPopLogger
     public let backupURL: URL
     public let selfBundleID: String
 
@@ -19,10 +19,10 @@ public struct FallbackOpener: Sendable {
 
     public init(
         runner: CommandRunning,
-        config: PaneOpenConfig,
-        logger: PaneOpenLogger,
-        backupURL: URL = PaneOpenConfig.defaultBackupURL,
-        selfBundleID: String = PaneOpenConfig.bundleIdentifier
+        config: QuickPopConfig,
+        logger: QuickPopLogger,
+        backupURL: URL = QuickPopConfig.defaultBackupURL,
+        selfBundleID: String = QuickPopConfig.bundleIdentifier
     ) {
         self.runner = runner
         self.config = config

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import PaneOpenCore
+@testable import QuickPopCore
 
 @Suite("TargetParser")
 struct TargetParserTests {
@@ -64,13 +64,13 @@ struct TargetParserTests {
         #expect(target?.column == nil)
     }
 
-    @Test func customPaneOpenURLWithQueryAndFragment() {
-        let q = TargetParser.parse(raw: "paneopen://open?path=/tmp/foo.py&line=55&col=3") { _ in false }
+    @Test func customQuickPopURLWithQueryAndFragment() {
+        let q = TargetParser.parse(raw: "quickpop://open?path=/tmp/foo.py&line=55&col=3") { _ in false }
         #expect(q?.path == "/tmp/foo.py")
         #expect(q?.line == 55)
         #expect(q?.column == 3)
 
-        let f = TargetParser.parse(raw: "paneopen:///tmp/foo.py#L99-L120") { _ in false }
+        let f = TargetParser.parse(raw: "quickpop:///tmp/foo.py#L99-L120") { _ in false }
         #expect(f?.path == "/tmp/foo.py")
         #expect(f?.line == 99)
         #expect(f?.endLine == 120)

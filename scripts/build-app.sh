@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
-APP_BUNDLE="$BUILD_DIR/PaneOpen.app"
+APP_BUNDLE="$BUILD_DIR/QuickPop.app"
 APP_INSTALL_DIR="${APP_DIR:-/Applications}"
 BIN_INSTALL_DIR="${BIN_DIR:-}"
 MODE="${1:-build}"
@@ -23,14 +23,14 @@ if [[ "$UNIVERSAL" == "1" || "$MODE" == "release" ]]; then
     echo "==> Assembling universal $APP_BUNDLE..."
     rm -rf "$APP_BUNDLE"
     mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
-    lipo -create "$ARM_BIN/PaneOpenApp" "$X86_BIN/PaneOpenApp" -output "$APP_BUNDLE/Contents/MacOS/PaneOpenApp"
-    lipo -create "$ARM_BIN/paneopen" "$X86_BIN/paneopen" -output "$APP_BUNDLE/Contents/MacOS/paneopen"
+    lipo -create "$ARM_BIN/QuickPopApp" "$X86_BIN/QuickPopApp" -output "$APP_BUNDLE/Contents/MacOS/QuickPopApp"
+    lipo -create "$ARM_BIN/quickpop" "$X86_BIN/quickpop" -output "$APP_BUNDLE/Contents/MacOS/quickpop"
 else
     echo "==> Building release binaries (swift build -c release)..."
     swift build -c release
     BIN_PATH="$(swift build -c release --show-bin-path)"
-    APP_EXEC="$BIN_PATH/PaneOpenApp"
-    CLI_EXEC="$BIN_PATH/paneopen"
+    APP_EXEC="$BIN_PATH/QuickPopApp"
+    CLI_EXEC="$BIN_PATH/quickpop"
 
     if [[ ! -x "$APP_EXEC" || ! -x "$CLI_EXEC" ]]; then
         echo "error: expected binaries not found in $BIN_PATH" >&2
@@ -40,8 +40,8 @@ else
     echo "==> Assembling $APP_BUNDLE..."
     rm -rf "$APP_BUNDLE"
     mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
-    cp "$APP_EXEC" "$APP_BUNDLE/Contents/MacOS/PaneOpenApp"
-    cp "$CLI_EXEC" "$APP_BUNDLE/Contents/MacOS/paneopen"
+    cp "$APP_EXEC" "$APP_BUNDLE/Contents/MacOS/QuickPopApp"
+    cp "$CLI_EXEC" "$APP_BUNDLE/Contents/MacOS/quickpop"
 fi
 
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
@@ -59,7 +59,7 @@ if [[ "$MODE" == "release" ]]; then
     if [[ -z "$VERSION" ]]; then
         VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_BUNDLE/Contents/Info.plist")"
     fi
-    ZIP_NAME="PaneOpen-${VERSION}-macos.zip"
+    ZIP_NAME="QuickPop-${VERSION}-macos.zip"
     ZIP_PATH="$BUILD_DIR/$ZIP_NAME"
     rm -f "$ZIP_PATH" "$BUILD_DIR/checksums.txt"
 
@@ -68,12 +68,12 @@ if [[ "$MODE" == "release" ]]; then
     (cd "$BUILD_DIR" && shasum -a 256 "$ZIP_NAME" > checksums.txt)
 
     echo "==> Binary architectures:"
-    lipo -info "$APP_BUNDLE/Contents/MacOS/PaneOpenApp"
-    lipo -info "$APP_BUNDLE/Contents/MacOS/paneopen"
+    lipo -info "$APP_BUNDLE/Contents/MacOS/QuickPopApp"
+    lipo -info "$APP_BUNDLE/Contents/MacOS/quickpop"
     echo "==> Checksum:"
     cat "$BUILD_DIR/checksums.txt"
 elif [[ "$MODE" == "install" ]]; then
-    TARGET_APP="$APP_INSTALL_DIR/PaneOpen.app"
+    TARGET_APP="$APP_INSTALL_DIR/QuickPop.app"
     echo "==> Installing app to $TARGET_APP..."
     mkdir -p "$APP_INSTALL_DIR"
     rm -rf "$TARGET_APP"
@@ -96,10 +96,10 @@ elif [[ "$MODE" == "install" ]]; then
     fi
 
     mkdir -p "$BIN_INSTALL_DIR"
-    ln -sf "$TARGET_APP/Contents/MacOS/paneopen" "$BIN_INSTALL_DIR/paneopen"
-    echo "==> Installed CLI symlink: $BIN_INSTALL_DIR/paneopen"
+    ln -sf "$TARGET_APP/Contents/MacOS/quickpop" "$BIN_INSTALL_DIR/quickpop"
+    echo "==> Installed CLI symlink: $BIN_INSTALL_DIR/quickpop"
     echo ""
-    echo "Done! Next step: run 'paneopen setup' to enable tmux hyperlinks and register file handlers."
+    echo "Done! Next step: run 'quickpop setup' to enable tmux hyperlinks and register file handlers."
 else
     echo "==> Built $APP_BUNDLE"
 fi

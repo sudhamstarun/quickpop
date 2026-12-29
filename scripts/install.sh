@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="${PANEOPEN_REPO:-sudhamstarun/paneopen}"
+REPO="${QUICKPOP_REPO:-sudhamstarun/quickpop}"
 REPO_URL="https://github.com/${REPO}.git"
-REF="${PANEOPEN_REF:-main}"
+REF="${QUICKPOP_REF:-main}"
 APP_INSTALL_DIR="${APP_DIR:-/Applications}"
 BIN_INSTALL_DIR="${BIN_DIR:-}"
-FROM_SOURCE="${PANEOPEN_FROM_SOURCE:-0}"
+FROM_SOURCE="${QUICKPOP_FROM_SOURCE:-0}"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
-    echo "error: paneopen is a macOS utility." >&2
+    echo "error: quickpop is a macOS utility." >&2
     exit 1
 fi
 
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/paneopen-install.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/quickpop-install.XXXXXX")"
 cleanup() {
     rm -rf "$TMP_DIR"
 }
@@ -21,7 +21,7 @@ trap cleanup EXIT
 
 install_bundle() {
     local app_src="$1"
-    local target_app="$APP_INSTALL_DIR/PaneOpen.app"
+    local target_app="$APP_INSTALL_DIR/QuickPop.app"
 
     echo "==> Installing app to $target_app..."
     mkdir -p "$APP_INSTALL_DIR"
@@ -47,8 +47,8 @@ install_bundle() {
     fi
 
     mkdir -p "$BIN_INSTALL_DIR"
-    ln -sf "$target_app/Contents/MacOS/paneopen" "$BIN_INSTALL_DIR/paneopen"
-    echo "==> Installed CLI symlink: $BIN_INSTALL_DIR/paneopen"
+    ln -sf "$target_app/Contents/MacOS/quickpop" "$BIN_INSTALL_DIR/quickpop"
+    echo "==> Installed CLI symlink: $BIN_INSTALL_DIR/quickpop"
 }
 
 try_prebuilt_release() {
@@ -57,7 +57,7 @@ try_prebuilt_release() {
     [[ -n "$release_json" ]] || return 1
 
     local zip_url
-    zip_url="$(printf '%s' "$release_json" | grep -oE 'https://github\.com/[^"]+PaneOpen-[^"]+-macos\.zip' | head -n 1 || true)"
+    zip_url="$(printf '%s' "$release_json" | grep -oE 'https://github\.com/[^"]+QuickPop-[^"]+-macos\.zip' | head -n 1 || true)"
     [[ -n "$zip_url" ]] || return 1
 
     local checksums_url
@@ -74,17 +74,17 @@ try_prebuilt_release() {
         (cd "$TMP_DIR" && shasum -a 256 -c checksums.txt)
     fi
 
-    echo "==> Extracting PaneOpen.app..."
+    echo "==> Extracting QuickPop.app..."
     ditto -x -k "$TMP_DIR/$zip_name" "$TMP_DIR/extracted"
-    [[ -d "$TMP_DIR/extracted/PaneOpen.app" ]] || return 1
+    [[ -d "$TMP_DIR/extracted/QuickPop.app" ]] || return 1
 
-    install_bundle "$TMP_DIR/extracted/PaneOpen.app"
+    install_bundle "$TMP_DIR/extracted/QuickPop.app"
     return 0
 }
 
 if [[ "$FROM_SOURCE" != "1" ]] && try_prebuilt_release; then
     echo ""
-    echo "Done! Next step: run 'paneopen setup' to enable tmux hyperlinks and register file handlers."
+    echo "Done! Next step: run 'quickpop setup' to enable tmux hyperlinks and register file handlers."
 else
     if ! command -v swift >/dev/null 2>&1; then
         echo "error: Swift toolchain not found. Install Apple Command Line Tools first:" >&2
@@ -96,13 +96,13 @@ else
         exit 1
     fi
 
-    echo "==> Building paneopen from source ($REF)..."
-    git clone --depth 1 --branch "$REF" "$REPO_URL" "$TMP_DIR/paneopen" >/dev/null 2>&1
-    chmod +x "$TMP_DIR/paneopen/scripts/build-app.sh"
-    "$TMP_DIR/paneopen/scripts/build-app.sh" install
+    echo "==> Building quickpop from source ($REF)..."
+    git clone --depth 1 --branch "$REF" "$REPO_URL" "$TMP_DIR/quickpop" >/dev/null 2>&1
+    chmod +x "$TMP_DIR/quickpop/scripts/build-app.sh"
+    "$TMP_DIR/quickpop/scripts/build-app.sh" install
 fi
 
-if ! command -v paneopen >/dev/null 2>&1; then
+if ! command -v quickpop >/dev/null 2>&1; then
     echo ""
-    echo "Note: add $BIN_INSTALL_DIR to your PATH if 'paneopen' is not found in your shell."
+    echo "Note: add $BIN_INSTALL_DIR to your PATH if 'quickpop' is not found in your shell."
 fi

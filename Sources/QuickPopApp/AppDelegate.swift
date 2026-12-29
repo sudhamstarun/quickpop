@@ -1,7 +1,7 @@
 import AppKit
 import Carbon
 import Foundation
-import PaneOpenCore
+import QuickPopCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -96,8 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func processIncoming(rawStrings: [String], source: String) {
-        let config = PaneOpenConfig.load()
-        let logger = PaneOpenLogger(debugEnabled: config.debugLog)
+        let config = QuickPopConfig.load()
+        let logger = QuickPopLogger(debugEnabled: config.debugLog)
 
         guard !rawStrings.isEmpty else {
             logger.debug("Received empty open event from \(source)")

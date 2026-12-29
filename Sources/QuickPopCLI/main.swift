@@ -1,11 +1,11 @@
 import AppKit
 import Foundation
-import PaneOpenCore
+import QuickPopCore
 
 private let version = "0.1.2"
 
 @main
-struct PaneOpenCLI {
+struct QuickPopCLI {
     static func main() {
         let args = Array(CommandLine.arguments.dropFirst())
         guard let command = args.first else {
@@ -35,7 +35,7 @@ struct PaneOpenCLI {
         case "-h", "--help", "help":
             printHelp()
         case "-v", "--version", "version":
-            print("paneopen \(version)")
+            print("quickpop \(version)")
         default:
             fputs("error: unknown command '\(command)'\n\n", stderr)
             printHelp()
@@ -52,11 +52,11 @@ struct PaneOpenCLI {
         let useFull = args.contains("--full")
 
         let runner = SystemCommandRunner()
-        let config = PaneOpenConfig.load()
-        let logger = PaneOpenLogger(debugEnabled: config.debugLog)
+        let config = QuickPopConfig.load()
+        let logger = QuickPopLogger(debugEnabled: config.debugLog)
         let tmux = TmuxController(runner: runner, config: config, logger: logger)
 
-        print("paneopen setup")
+        print("quickpop setup")
         print("--------------")
 
         // Step 1: Ensure tmux OSC 8 hyperlinks are enabled
@@ -82,7 +82,7 @@ struct PaneOpenCLI {
                     print("[dry-run] Would ensure 'set -as terminal-features \",*:hyperlinks\"' in ~/.tmux.conf")
                 } else if shouldConfigure {
                     if !confHasHyperlinks {
-                        let snippet = "\n# Enable OSC 8 clickable hyperlinks (for paneopen)\nset -as terminal-features \",*:hyperlinks\"\n"
+                        let snippet = "\n# Enable OSC 8 clickable hyperlinks (for quickpop)\nset -as terminal-features \",*:hyperlinks\"\n"
                         let updated = existingConf + snippet
                         try? updated.write(to: tmuxConfURL, atomically: true, encoding: .utf8)
                         print("      Added hyperlinks setting to ~/.tmux.conf")
@@ -114,10 +114,10 @@ struct PaneOpenCLI {
         runDoctor(exitOnFailure: false)
 
         if !dryRun {
-            let samplePath = PaneOpenConfig.defaultBackupURL.path
+            let samplePath = QuickPopConfig.defaultBackupURL.path
             let linkFile = FileManager.default.fileExists(atPath: samplePath) ? samplePath : "/etc/hosts"
             print("\nTry Cmd+Clicking this link right now:")
-            print("  \u{001B}]8;;file://\(linkFile)\u{001B}\\Click to test paneopen (\(URL(fileURLWithPath: linkFile).lastPathComponent))\u{001B}]8;;\u{001B}\\")
+            print("  \u{001B}]8;;file://\(linkFile)\u{001B}\\Click to test quickpop (\(URL(fileURLWithPath: linkFile).lastPathComponent))\u{001B}]8;;\u{001B}\\")
         }
     }
 
@@ -160,9 +160,9 @@ struct PaneOpenCLI {
             targets = HandlerRegistry.defaultTargets
         }
 
-        if NSWorkspace.shared.urlForApplication(withBundleIdentifier: PaneOpenConfig.bundleIdentifier) == nil {
-            fputs("warning: PaneOpen.app (\(PaneOpenConfig.bundleIdentifier)) is not yet indexed by LaunchServices.\n", stderr)
-            fputs("         Run 'make install' first so /Applications/PaneOpen.app is installed and registered.\n", stderr)
+        if NSWorkspace.shared.urlForApplication(withBundleIdentifier: QuickPopConfig.bundleIdentifier) == nil {
+            fputs("warning: QuickPop.app (\(QuickPopConfig.bundleIdentifier)) is not yet indexed by LaunchServices.\n", stderr)
+            fputs("         Run 'make install' first so /Applications/QuickPop.app is installed and registered.\n", stderr)
         }
 
         if !dryRun {
@@ -177,7 +177,7 @@ struct PaneOpenCLI {
                 print("\(prefix)Already set (\(report.skippedAlreadySet.count)): \(report.skippedAlreadySet.joined(separator: ", "))")
             }
             if dryRun {
-                print("\(prefix)Would register \(report.registered.count) UTI(s)/extension(s) -> \(PaneOpenConfig.bundleIdentifier)")
+                print("\(prefix)Would register \(report.registered.count) UTI(s)/extension(s) -> \(QuickPopConfig.bundleIdentifier)")
             } else {
                 print("Verified (\(report.verified.count)): \(report.verified.isEmpty ? "none" : report.verified.joined(separator: ", "))")
             }
@@ -188,7 +188,7 @@ struct PaneOpenCLI {
                     let a = item.allHandler ?? "(none)"
                     print("  [!!] \(item.target) (editor=\(e), all=\(a))")
                 }
-                print("  Fix: right-click a matching file in Finder -> Get Info -> Open with: PaneOpen.app -> Change All...")
+                print("  Fix: right-click a matching file in Finder -> Get Info -> Open with: QuickPop.app -> Change All...")
             }
             if !report.failed.isEmpty {
                 print("\nFailed (\(report.failed.count)):")
@@ -210,7 +210,7 @@ struct PaneOpenCLI {
         do {
             let report = try registry.uninstall(dryRun: dryRun)
             if !report.backupFound {
-                print("No handler backup found at \(PaneOpenConfig.defaultBackupURL.path). Nothing to restore.")
+                print("No handler backup found at \(QuickPopConfig.defaultBackupURL.path). Nothing to restore.")
                 return
             }
 
@@ -233,17 +233,17 @@ struct PaneOpenCLI {
 
     private static func runStatus() {
         let runner = SystemCommandRunner()
-        let config = PaneOpenConfig.load()
-        let logger = PaneOpenLogger(debugEnabled: config.debugLog)
+        let config = QuickPopConfig.load()
+        let logger = QuickPopLogger(debugEnabled: config.debugLog)
         let registry = HandlerRegistry(runner: runner)
         let tmux = TmuxController(runner: runner, config: config, logger: logger)
         let nvim = NeovimController(runner: runner, config: config, logger: logger)
 
-        print("paneopen \(version)")
-        print("Config: \(PaneOpenConfig.defaultConfigURL.path) (\(FileManager.default.fileExists(atPath: PaneOpenConfig.defaultConfigURL.path) ? "present" : "defaults"))")
-        print("Backup: \(PaneOpenConfig.defaultBackupURL.path) (\(FileManager.default.fileExists(atPath: PaneOpenConfig.defaultBackupURL.path) ? "present" : "none"))")
+        print("quickpop \(version)")
+        print("Config: \(QuickPopConfig.defaultConfigURL.path) (\(FileManager.default.fileExists(atPath: QuickPopConfig.defaultConfigURL.path) ? "present" : "defaults"))")
+        print("Backup: \(QuickPopConfig.defaultBackupURL.path) (\(FileManager.default.fileExists(atPath: QuickPopConfig.defaultBackupURL.path) ? "present" : "none"))")
 
-        let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: PaneOpenConfig.bundleIdentifier)
+        let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: QuickPopConfig.bundleIdentifier)
         print("App:    \(appURL?.path ?? "not registered with LaunchServices")")
 
         print("\nSample UTI handlers (editor / all role):")
@@ -274,8 +274,8 @@ struct PaneOpenCLI {
 
     private static func runDoctor(exitOnFailure: Bool = true) {
         let runner = SystemCommandRunner()
-        let config = PaneOpenConfig.load()
-        let logger = PaneOpenLogger(debugEnabled: config.debugLog)
+        let config = QuickPopConfig.load()
+        let logger = QuickPopLogger(debugEnabled: config.debugLog)
         let tmux = TmuxController(runner: runner, config: config, logger: logger)
         let nvim = NeovimController(runner: runner, config: config, logger: logger)
         let fallback = FallbackOpener(runner: runner, config: config, logger: logger)
@@ -287,8 +287,8 @@ struct PaneOpenCLI {
             if !passed { ok = false }
         }
 
-        let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: PaneOpenConfig.bundleIdentifier)
-        check("PaneOpen.app", appURL != nil, appURL?.path ?? "Not found by LaunchServices (run 'make install')")
+        let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: QuickPopConfig.bundleIdentifier)
+        check("QuickPop.app", appURL != nil, appURL?.path ?? "Not found by LaunchServices (run 'make install')")
 
         check("handlers API", true, "native macOS CoreServices (no duti required)")
 
@@ -345,12 +345,12 @@ struct PaneOpenCLI {
         }
 
         guard !targets.isEmpty else {
-            fputs("error: usage: paneopen open [--dry-run] <file-or-url>...\n", stderr)
+            fputs("error: usage: quickpop open [--dry-run] <file-or-url>...\n", stderr)
             exit(1)
         }
 
-        let config = PaneOpenConfig.load()
-        let logger = PaneOpenLogger(debugEnabled: config.debugLog)
+        let config = QuickPopConfig.load()
+        let logger = QuickPopLogger(debugEnabled: config.debugLog)
         let router = Router(config: config, logger: logger)
         let cwd = FileManager.default.currentDirectoryPath
 
@@ -386,7 +386,7 @@ struct PaneOpenCLI {
 
     private static func runConfig(args: [String]) {
         let action = args.first ?? "path"
-        let url = PaneOpenConfig.defaultConfigURL
+        let url = QuickPopConfig.defaultConfigURL
 
         switch action {
         case "path":
@@ -396,7 +396,7 @@ struct PaneOpenCLI {
                 print(text)
             } else {
                 print("# No config file at \(url.path); using defaults:\n")
-                print(PaneOpenConfig.defaultTOMLTemplate)
+                print(QuickPopConfig.defaultTOMLTemplate)
             }
         case "init":
             if FileManager.default.fileExists(atPath: url.path) {
@@ -405,14 +405,14 @@ struct PaneOpenCLI {
             }
             do {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try PaneOpenConfig.defaultTOMLTemplate.write(to: url, atomically: true, encoding: .utf8)
+                try QuickPopConfig.defaultTOMLTemplate.write(to: url, atomically: true, encoding: .utf8)
                 print("Created default config at \(url.path)")
             } catch {
                 fputs("error: could not write config: \(error.localizedDescription)\n", stderr)
                 exit(1)
             }
         default:
-            fputs("error: usage: paneopen config [path|show|init]\n", stderr)
+            fputs("error: usage: quickpop config [path|show|init]\n", stderr)
             exit(1)
         }
     }
@@ -422,29 +422,29 @@ struct PaneOpenCLI {
         if let idx = args.firstIndex(of: "--lines"), idx + 1 < args.count, let n = Int(args[idx + 1]), n > 0 {
             count = n
         }
-        if let recent = PaneOpenLogger.readRecentLines(count: count) {
+        if let recent = QuickPopLogger.readRecentLines(count: count) {
             print(recent)
         } else {
-            print("No log file at \(PaneOpenLogger.defaultLogFileURL.path). Enable debug_log = true in config.toml.")
+            print("No log file at \(QuickPopLogger.defaultLogFileURL.path). Enable debug_log = true in config.toml.")
         }
     }
 
     private static func printHelp() {
         print("""
-        paneopen \(version) — open clicked macOS file:// links in your active tmux + Neovim session
+        quickpop \(version) — open clicked macOS file:// links in your active tmux + Neovim session
 
         USAGE:
-          paneopen <command> [options]
+          quickpop <command> [options]
 
         COMMANDS:
           setup [--yes] [--no-tmux] [--full]          Guided one-step setup (tmux hyperlinks + file handlers + doctor)
           install [--dry-run] [--full] [--uti <uti>]  Register core text/code UTIs (editor role) with backup
           uninstall [--dry-run]                       Restore previously backed-up editor handlers
           status                                      Show current UTI handlers and active tmux/nvim target
-          doctor                                      Verify PaneOpen.app, tmux, hyperlinks, nvim, and fallback setup
-          open [--dry-run] <file-or-url>...           Open file(s) using paneopen's tmux/nvim/fallback router
-          config [path|show|init]                     Inspect or initialize ~/.config/paneopen/config.toml
-          logs [--lines N]                            Show recent log lines from ~/Library/Logs/paneopen.log
+          doctor                                      Verify QuickPop.app, tmux, hyperlinks, nvim, and fallback setup
+          open [--dry-run] <file-or-url>...           Open file(s) using quickpop's tmux/nvim/fallback router
+          config [path|show|init]                     Inspect or initialize ~/.config/quickpop/config.toml
+          logs [--lines N]                            Show recent log lines from ~/Library/Logs/quickpop.log
           --version                                   Print version
           --help                                      Show this help
         """)

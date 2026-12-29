@@ -5,15 +5,15 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>PaneOpen</string>
+    <string>QuickPop</string>
     <key>CFBundleExecutable</key>
-    <string>PaneOpenApp</string>
+    <string>QuickPopApp</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.paneopen.PaneOpen</string>
+    <string>dev.quickpop.QuickPop</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>PaneOpen</string>
+    <string>QuickPop</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -49,6 +49,8 @@
                 <string>public.yaml</string>
                 <string>public.xml</string>
                 <string>net.daringfireball.markdown</string>
+                <string>public.swift-source</string>
+                <string>public.python-script</string>
                 <string>public.data</string>
             </array>
         </dict>
@@ -59,10 +61,10 @@
             <key>CFBundleTypeRole</key>
             <string>Editor</string>
             <key>CFBundleURLName</key>
-            <string>PaneOpen URL</string>
+            <string>QuickPop URL</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>paneopen</string>
+                <string>quickpop</string>
             </array>
         </dict>
     </array>

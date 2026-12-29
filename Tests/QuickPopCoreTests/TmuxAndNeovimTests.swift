@@ -1,5 +1,5 @@
 import Testing
-@testable import PaneOpenCore
+@testable import QuickPopCore
 
 @Suite("Tmux and Neovim")
 struct TmuxAndNeovimTests {

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import PaneOpenCore
+@testable import QuickPopCore
 
 private final class MockCommandRunner: CommandRunning, @unchecked Sendable {
     struct Invocation: Equatable {
@@ -52,8 +52,8 @@ struct RouterTests {
             return CommandResult(exitCode: 0)
         }
 
-        let config = PaneOpenConfig(focusTerminal: false)
-        let router = Router(config: config, runner: runner, logger: PaneOpenLogger(debugEnabled: false))
+        let config = QuickPopConfig(focusTerminal: false)
+        let router = Router(config: config, runner: runner, logger: QuickPopLogger(debugEnabled: false))
         let target = OpenTarget(path: "/tmp/hello.swift", line: 42, column: 5, rawInput: "file:///tmp/hello.swift#L42C5")
 
         let outcome = router.route(target: target)
@@ -92,8 +92,8 @@ struct RouterTests {
             return CommandResult(exitCode: 0)
         }
 
-        let config = PaneOpenConfig(splitDirection: .horizontal, focusTerminal: false)
-        let router = Router(config: config, runner: runner, logger: PaneOpenLogger(debugEnabled: false))
+        let config = QuickPopConfig(splitDirection: .horizontal, focusTerminal: false)
+        let router = Router(config: config, runner: runner, logger: QuickPopLogger(debugEnabled: false))
         let target = OpenTarget(path: "/tmp/file.py", line: 12, rawInput: "file:///tmp/file.py#L12")
 
         let outcome = router.route(target: target)
@@ -120,9 +120,9 @@ struct RouterTests {
             return CommandResult(exitCode: 0)
         }
 
-        var config = PaneOpenConfig(focusTerminal: false)
+        var config = QuickPopConfig(focusTerminal: false)
         config.fallbackApp = "com.apple.TextEdit"
-        let router = Router(config: config, runner: runner, logger: PaneOpenLogger(debugEnabled: false))
+        let router = Router(config: config, runner: runner, logger: QuickPopLogger(debugEnabled: false))
         let target = OpenTarget(path: "/tmp/readme.md", rawInput: "file:///tmp/readme.md")
 
         let outcome = router.route(target: target)

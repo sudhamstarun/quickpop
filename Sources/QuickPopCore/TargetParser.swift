@@ -60,8 +60,8 @@ public enum TargetParser {
         guard !trimmed.isEmpty else { return nil }
 
         let lower = trimmed.lowercased()
-        if lower.hasPrefix("paneopen://") {
-            return parsePaneOpenURL(trimmed, fileExists: fileExists)
+        if lower.hasPrefix("quickpop://") {
+            return parseQuickPopURL(trimmed, fileExists: fileExists)
         }
         if lower.hasPrefix("file://") {
             return parseFileURL(trimmed, fileExists: fileExists)
@@ -70,9 +70,9 @@ public enum TargetParser {
         return parseRawPath(trimmed, baseDirectory: baseDirectory, fileExists: fileExists)
     }
 
-    // MARK: - Custom paneopen:// URLs
+    // MARK: - Custom quickpop:// URLs
 
-    private static func parsePaneOpenURL(
+    private static func parseQuickPopURL(
         _ raw: String,
         fileExists: FileExistsCheck
     ) -> OpenTarget? {
@@ -112,7 +112,7 @@ public enum TargetParser {
             }
         }
 
-        // paneopen:///abs/path/to/file.swift#L42
+        // quickpop:///abs/path/to/file.swift#L42
         let pathComponent = components.path
         guard !pathComponent.isEmpty else { return nil }
 

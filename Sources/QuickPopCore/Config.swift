@@ -14,8 +14,8 @@ public enum SplitDirection: String, Sendable, Equatable, CaseIterable {
     case popup
 }
 
-public struct PaneOpenConfig: Sendable, Equatable {
-    public static let bundleIdentifier = "dev.paneopen.PaneOpen"
+public struct QuickPopConfig: Sendable, Equatable {
+    public static let bundleIdentifier = "dev.quickpop.QuickPop"
 
     public var reuseNvim: ReuseNvimScope
     public var splitDirection: SplitDirection
@@ -60,10 +60,10 @@ public struct PaneOpenConfig: Sendable, Equatable {
 
     public static var configDirectoryURL: URL {
         if let xdg = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"], !xdg.isEmpty {
-            return URL(fileURLWithPath: xdg).appendingPathComponent("paneopen", isDirectory: true)
+            return URL(fileURLWithPath: xdg).appendingPathComponent("quickpop", isDirectory: true)
         }
         return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".config/paneopen", isDirectory: true)
+            .appendingPathComponent(".config/quickpop", isDirectory: true)
     }
 
     public static var defaultConfigURL: URL {
@@ -74,15 +74,15 @@ public struct PaneOpenConfig: Sendable, Equatable {
         configDirectoryURL.appendingPathComponent("backup-handlers.json")
     }
 
-    public static func load(from url: URL = defaultConfigURL) -> PaneOpenConfig {
+    public static func load(from url: URL = defaultConfigURL) -> QuickPopConfig {
         guard let content = try? String(contentsOf: url, encoding: .utf8) else {
-            return PaneOpenConfig()
+            return QuickPopConfig()
         }
         return parse(toml: content)
     }
 
-    public static func parse(toml: String) -> PaneOpenConfig {
-        var config = PaneOpenConfig()
+    public static func parse(toml: String) -> QuickPopConfig {
+        var config = QuickPopConfig()
 
         for rawLine in toml.split(whereSeparator: \.isNewline) {
             let line = stripComment(String(rawLine)).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -147,7 +147,7 @@ public struct PaneOpenConfig: Sendable, Equatable {
 
     public static var defaultTOMLTemplate: String {
         """
-        # paneopen configuration (~/.config/paneopen/config.toml)
+        # quickpop configuration (~/.config/quickpop/config.toml)
 
         # Where to look for an existing Neovim pane before opening a new split:
         #   "window"  - active tmux window (default)
@@ -194,7 +194,7 @@ public struct PaneOpenConfig: Sendable, Equatable {
         tmux_bin = ""
         nvim_bin = ""
 
-        # Write detailed routing diagnostics to ~/Library/Logs/paneopen.log
+        # Write detailed routing diagnostics to ~/Library/Logs/quickpop.log
         debug_log = false
         """
     }

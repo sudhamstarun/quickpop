@@ -14,10 +14,10 @@ public struct NeovimInstance: Sendable, Equatable {
 
 public struct NeovimController: Sendable {
     public let runner: CommandRunning
-    public let config: PaneOpenConfig
-    public let logger: PaneOpenLogger
+    public let config: QuickPopConfig
+    public let logger: QuickPopLogger
 
-    public init(runner: CommandRunning, config: PaneOpenConfig, logger: PaneOpenLogger) {
+    public init(runner: CommandRunning, config: QuickPopConfig, logger: QuickPopLogger) {
         self.runner = runner
         self.config = config
         self.logger = logger

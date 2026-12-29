@@ -15,12 +15,12 @@ install:
 	./scripts/build-app.sh install
 
 uninstall:
-	@if command -v paneopen >/dev/null 2>&1; then \
-		paneopen uninstall || true; \
+	@if command -v quickpop >/dev/null 2>&1; then \
+		quickpop uninstall || true; \
 	fi
-	rm -rf /Applications/PaneOpen.app
-	rm -f /usr/local/bin/paneopen /opt/homebrew/bin/paneopen "$$HOME/.local/bin/paneopen"
-	@echo "Removed PaneOpen.app and CLI symlink."
+	rm -rf /Applications/QuickPop.app
+	rm -f /usr/local/bin/quickpop /opt/homebrew/bin/quickpop "$$HOME/.local/bin/quickpop"
+	@echo "Removed QuickPop.app and CLI symlink."
 
 clean:
 	rm -rf .build build

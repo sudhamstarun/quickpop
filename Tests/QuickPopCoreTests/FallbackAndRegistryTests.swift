@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import PaneOpenCore
+@testable import QuickPopCore
 
 @Suite("Fallback and Registry")
 struct FallbackAndRegistryTests {
@@ -10,16 +10,16 @@ struct FallbackAndRegistryTests {
             "public.swift-source": "com.apple.dt.Xcode",
         ])
         let current = [
-            "public.plain-text": "dev.paneopen.PaneOpen",
-            "public.swift-source": "dev.paneopen.PaneOpen",
+            "public.plain-text": "dev.quickpop.QuickPop",
+            "public.swift-source": "dev.quickpop.QuickPop",
             "public.python-script": "TeXShop",
-            ".rs": "dev.paneopen.PaneOpen",
+            ".rs": "dev.quickpop.QuickPop",
         ]
 
         let merged = HandlerRegistry.mergeBackup(
             existing: existing,
             currentHandlers: current,
-            selfBundleID: "dev.paneopen.PaneOpen"
+            selfBundleID: "dev.quickpop.QuickPop"
         )
 
         #expect(merged.handlers["public.plain-text"] == "dev.zed.Zed")
@@ -29,14 +29,14 @@ struct FallbackAndRegistryTests {
     }
 
     @Test func fallbackRefusesSelfBundleIDLoop() {
-        var config = PaneOpenConfig()
-        config.fallbackApp = "dev.paneopen.PaneOpen"
+        var config = QuickPopConfig()
+        config.fallbackApp = "dev.quickpop.QuickPop"
 
         let opener = FallbackOpener(
             runner: SystemCommandRunner(),
             config: config,
-            logger: PaneOpenLogger(debugEnabled: false),
-            selfBundleID: "dev.paneopen.PaneOpen"
+            logger: QuickPopLogger(debugEnabled: false),
+            selfBundleID: "dev.quickpop.QuickPop"
         )
         let target = OpenTarget(path: "/tmp/demo.md", rawInput: "/tmp/demo.md")
         let resolved = opener.resolveFallbackBundleID(for: target, backup: nil) { _ in true }
@@ -44,11 +44,11 @@ struct FallbackAndRegistryTests {
     }
 
     @Test func fallbackUsesBackupBeforeDefaultProbeList() {
-        let config = PaneOpenConfig(fallbackApp: "auto")
+        let config = QuickPopConfig(fallbackApp: "auto")
         let opener = FallbackOpener(
             runner: SystemCommandRunner(),
             config: config,
-            logger: PaneOpenLogger(debugEnabled: false)
+            logger: QuickPopLogger(debugEnabled: false)
         )
         let backup = HandlerBackup(handlers: [
             ".swift": "com.apple.dt.Xcode",
@@ -72,27 +72,34 @@ struct FallbackAndRegistryTests {
 
     @Test func classifyInstallResultChecksBothEditorAndAllRoles() {
         #expect(HandlerRegistry.classifyInstallResult(
-            editorHandler: "dev.paneopen.PaneOpen",
-            allHandler: "dev.paneopen.PaneOpen",
-            bundleID: "dev.paneopen.PaneOpen"
+            editorHandler: "dev.quickpop.QuickPop",
+            allHandler: "dev.quickpop.QuickPop",
+            bundleID: "dev.quickpop.QuickPop"
         ) == .verified)
 
         #expect(HandlerRegistry.classifyInstallResult(
-            editorHandler: "dev.paneopen.PaneOpen",
+            editorHandler: "dev.quickpop.QuickPop",
             allHandler: nil,
-            bundleID: "dev.paneopen.PaneOpen"
+            bundleID: "dev.quickpop.QuickPop"
         ) == .verified)
 
         #expect(HandlerRegistry.classifyInstallResult(
-            editorHandler: "dev.paneopen.PaneOpen",
+            editorHandler: "dev.quickpop.QuickPop",
             allHandler: "dev.zed.Zed",
-            bundleID: "dev.paneopen.PaneOpen"
+            bundleID: "dev.quickpop.QuickPop"
         ) == .needsConfirmation)
+
+        #expect(HandlerRegistry.classifyInstallResult(
+            editorHandler: "dev.quickpop.QuickPop",
+            allHandler: "dev.zed.Zed",
+            bundleID: "dev.quickpop.QuickPop",
+            resolvedOpenHandler: "dev.quickpop.QuickPop"
+        ) == .verified)
 
         #expect(HandlerRegistry.classifyInstallResult(
             editorHandler: "com.apple.dt.Xcode",
             allHandler: "com.apple.dt.Xcode",
-            bundleID: "dev.paneopen.PaneOpen"
+            bundleID: "dev.quickpop.QuickPop"
         ) == .needsConfirmation)
     }
 
