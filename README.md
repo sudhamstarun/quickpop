@@ -3,7 +3,7 @@
 [![CI](https://github.com/sudhamstarun/paneopen/actions/workflows/ci.yml/badge.svg)](https://github.com/sudhamstarun/paneopen/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Click a file link from Claude Code or Codex, open it in your active `tmux` + Neovim pane—not a stray GUI app.**
+**Keep Cmd+Click in the terminal. Tiny native macOS handler that opens file links in your active tmux + Neovim pane.**
 
 <!-- TODO: Drop a 5-second screen recording at docs/demo.gif and uncomment:
 ![paneopen demo](docs/demo.gif)
