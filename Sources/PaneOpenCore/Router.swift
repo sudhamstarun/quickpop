@@ -106,6 +106,7 @@ public struct Router: Sendable {
                     direction: config.splitDirection,
                     splitSize: config.splitSize,
                     session: client.session,
+                    clientName: client.name,
                     activePane: activePane,
                     editorExecutable: editorExec,
                     editorName: config.editor,

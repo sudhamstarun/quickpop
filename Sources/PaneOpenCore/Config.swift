@@ -11,6 +11,7 @@ public enum SplitDirection: String, Sendable, Equatable, CaseIterable {
     case vertical
     case auto
     case window
+    case popup
 }
 
 public struct PaneOpenConfig: Sendable, Equatable {
@@ -31,7 +32,7 @@ public struct PaneOpenConfig: Sendable, Equatable {
 
     public init(
         reuseNvim: ReuseNvimScope = .window,
-        splitDirection: SplitDirection = .horizontal,
+        splitDirection: SplitDirection = .popup,
         splitSize: String = "",
         editor: String = "nvim",
         readOnly: Bool = false,
@@ -155,13 +156,15 @@ public struct PaneOpenConfig: Sendable, Equatable {
         reuse_nvim = "window"
 
         # How to open a new pane when no Neovim pane is reused:
+        #   "popup"      - floating centered tmux popup (default; closes on :q, never resizes panes)
         #   "horizontal" - side-by-side split (tmux split-window -h)
         #   "vertical"   - top/bottom split (tmux split-window -v)
         #   "auto"       - horizontal on wide panes, vertical on narrow panes
         #   "window"     - new tmux window
-        split_direction = "horizontal"
+        split_direction = "popup"
 
-        # Optional tmux split size (e.g. "50%", "40%", "80"). Empty = tmux default.
+        # Optional tmux split/popup size (e.g. "50%", "85%", "80").
+        # Empty = tmux default (or "85%" for popup).
         split_size = ""
 
         # Terminal editor to launch in new splits ("nvim", "vim", "hx", or full path).

@@ -6,7 +6,7 @@ struct ConfigTests {
     @Test func defaultConfigValues() {
         let config = PaneOpenConfig()
         #expect(config.reuseNvim == .window)
-        #expect(config.splitDirection == .horizontal)
+        #expect(config.splitDirection == .popup)
         #expect(config.editor == "nvim")
         #expect(config.focusTerminal == true)
         #expect(config.fallbackApp == "auto")
@@ -47,6 +47,6 @@ struct ConfigTests {
         """
         let config = PaneOpenConfig.parse(toml: toml)
         #expect(config.reuseNvim == .window)
-        #expect(config.splitDirection == .horizontal)
+        #expect(config.splitDirection == .popup)
     }
 }

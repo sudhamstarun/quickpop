@@ -162,6 +162,7 @@ public struct TmuxController: Sendable {
             direction: config.splitDirection,
             splitSize: config.splitSize,
             session: client.session,
+            clientName: client.name,
             activePane: activePane,
             editorExecutable: editorExecutable,
             editorName: editorName,
@@ -245,7 +246,7 @@ public struct TmuxController: Sendable {
                 return pane.width >= max(100, pane.height * 2) ? "-h" : "-v"
             }
             return "-h"
-        case .window:
+        case .window, .popup:
             return nil
         }
     }
@@ -293,6 +294,7 @@ public struct TmuxController: Sendable {
         direction: SplitDirection,
         splitSize: String,
         session: String,
+        clientName: String? = nil,
         activePane: TmuxPane?,
         editorExecutable: String,
         editorName: String,
@@ -306,12 +308,21 @@ public struct TmuxController: Sendable {
             target: target,
             readOnly: readOnly
         )
+        let trimmedSize = splitSize.trimmingCharacters(in: .whitespacesAndNewlines)
 
         var args = socketArgs
-        if let splitFlag = resolvedSplitFlag(direction: direction, activePane: activePane) {
+        if direction == .popup {
+            let size = trimmedSize.isEmpty ? "85%" : trimmedSize
+            let title = URL(fileURLWithPath: target.path).lastPathComponent
+            args += ["display-popup", "-E"]
+            if let clientName, !clientName.isEmpty {
+                args += ["-c", clientName]
+            }
+            args += ["-d", workDir, "-w", size, "-h", size, "-T", " \(title) "]
+            args += editorArgv
+        } else if let splitFlag = resolvedSplitFlag(direction: direction, activePane: activePane) {
             let paneTarget = activePane?.paneId ?? session
             args += ["split-window", splitFlag, "-t", paneTarget, "-c", workDir]
-            let trimmedSize = splitSize.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedSize.isEmpty {
                 args += ["-l", trimmedSize]
             }

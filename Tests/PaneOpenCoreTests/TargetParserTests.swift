@@ -47,6 +47,15 @@ struct TargetParserTests {
         #expect(target?.column == 12)
     }
 
+    @Test func colonLineRangeSuffix() {
+        let existing: Set<String> = ["/Users/dev/nvim/lua/config/keymaps.lua"]
+        let target = TargetParser.parse(raw: "/Users/dev/nvim/lua/config/keymaps.lua:29-32") { existing.contains($0) }
+        #expect(target?.path == "/Users/dev/nvim/lua/config/keymaps.lua")
+        #expect(target?.line == 29)
+        #expect(target?.endLine == 32)
+        #expect(target?.column == nil)
+    }
+
     @Test func literalColonInExistingFilenameIsNotStripped() {
         let existing: Set<String> = ["/tmp/archive:2026"]
         let target = TargetParser.parse(raw: "/tmp/archive:2026") { existing.contains($0) }

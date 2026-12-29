@@ -33,13 +33,13 @@ Cmd+Click file:// link in any macOS terminal (Ghostty, Alacritty, Kitty, WezTerm
 PaneOpen.app (native Swift, LSUIElement = true, exits after 3s idle)
    ├── Attached tmux client found? (picks most recently active client)
    │      ├── Existing nvim pane? ──▶ native `nvim --server <socket> --remote` + `select-pane`
-   │      └── No nvim pane?       ──▶ `tmux split-window -- nvim <file>` (`:q` closes the split)
+   │      └── No nvim pane?       ──▶ floating `tmux display-popup -- nvim <file>` (`:q` closes it)
    │      └── Re-focuses the owning terminal via `client_pid` process ancestry
    └── No tmux session attached?  ──▶ Loop-safe fallback (prior UTI handler / Zed / VS Code / TextEdit)
 ```
 
 - **Smart Neovim reuse**: Walks the process tree of your tmux panes, discovers Neovim's Unix RPC socket automatically (`$TMPDIR/nvim.$USER` + `lsof` fallback for custom `--listen` paths), and opens the file via Neovim's built-in `--server --remote` API.
-- **Zero-clutter splits**: If no Neovim pane is open, `paneopen` opens a clean `tmux` split (`split-window -h` by default, or read-only peek mode with `read_only = true`). Press `:q` and you're right back in your AI CLI.
+- **Zero-clutter floating popups**: If no Neovim pane is open, `paneopen` opens a centered floating `tmux` popup (`display-popup`, never resizes your panes). Press `:q` and it vanishes—you're right back in your AI CLI. Prefer a split? Set `split_direction = "horizontal"` or `"vertical"`.
 - **Doesn't hijack your Mac**: Only registers 6 core text/code UTIs (`public.plain-text`, `public.source-code`, `net.daringfireball.markdown`, `public.json`, `public.yaml`, `public.shell-script`). PDFs, images, `.html`, and folders stay untouched.
 - **Zero idle overhead**: Launches on click with no Dock icon, routes the file in milliseconds, and terminates cleanly after 3 seconds of idle time.
 
@@ -85,11 +85,11 @@ paneopen config init
 #   "window" (default) | "session" | "never"
 reuse_nvim = "window"
 
-# Split layout when no Neovim pane is reused:
-#   "horizontal" (default) | "vertical" | "auto" | "window"
-split_direction = "horizontal"
+# How to open when no Neovim pane is reused:
+#   "popup" (default) | "horizontal" | "vertical" | "auto" | "window"
+split_direction = "popup"
 
-# Optional tmux split size (e.g. "50%", "40%"). Empty = tmux default.
+# Optional tmux popup/split size (e.g. "85%", "50%"). Empty = "85%" for popup.
 split_size = ""
 
 # Terminal editor for new splits ("nvim", "vim", "hx", or full path)

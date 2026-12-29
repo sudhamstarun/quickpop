@@ -101,11 +101,11 @@ public enum TargetParser {
 
             if let pathFromQuery, !pathFromQuery.isEmpty {
                 let expanded = expandTilde(pathFromQuery)
-                let (cleanPath, suffixLine, suffixCol) = extractLineSuffixIfNeeded(expanded, fileExists: fileExists)
+                let (cleanPath, suffixLine, suffixEndLine, suffixCol) = extractLineSuffixIfNeeded(expanded, fileExists: fileExists)
                 return OpenTarget(
                     path: normalizePath(cleanPath),
                     line: line ?? suffixLine,
-                    endLine: endLine,
+                    endLine: endLine ?? suffixEndLine,
                     column: column ?? suffixCol,
                     rawInput: raw
                 )
@@ -124,11 +124,11 @@ public enum TargetParser {
         }
 
         let expanded = expandTilde(pathComponent)
-        let (cleanPath, suffixLine, suffixCol) = extractLineSuffixIfNeeded(expanded, fileExists: fileExists)
+        let (cleanPath, suffixLine, suffixEndLine, suffixCol) = extractLineSuffixIfNeeded(expanded, fileExists: fileExists)
         return OpenTarget(
             path: normalizePath(cleanPath),
             line: line ?? suffixLine,
-            endLine: endLine,
+            endLine: endLine ?? suffixEndLine,
             column: column ?? suffixCol,
             rawInput: raw
         )
@@ -174,9 +174,10 @@ public enum TargetParser {
             path = expandTilde(path)
 
             if line == nil {
-                let (cleanPath, suffixLine, suffixCol) = extractLineSuffixIfNeeded(path, fileExists: fileExists)
+                let (cleanPath, suffixLine, suffixEndLine, suffixCol) = extractLineSuffixIfNeeded(path, fileExists: fileExists)
                 path = cleanPath
                 line = suffixLine
+                endLine = endLine ?? suffixEndLine
                 column = column ?? suffixCol
             }
 
@@ -212,15 +213,15 @@ public enum TargetParser {
             parsedFrag = parseFragment(fragment)
         }
 
-        let (cleanPath, suffixLine, suffixCol) = parsedFrag.line == nil
+        let (cleanPath, suffixLine, suffixEndLine, suffixCol) = parsedFrag.line == nil
             ? extractLineSuffixIfNeeded(expanded, fileExists: fileExists)
-            : (expanded, nil, nil)
+            : (expanded, nil, nil, nil)
 
         guard !cleanPath.isEmpty else { return nil }
         return OpenTarget(
             path: normalizePath(cleanPath),
             line: parsedFrag.line ?? suffixLine,
-            endLine: parsedFrag.endLine,
+            endLine: parsedFrag.endLine ?? suffixEndLine,
             column: parsedFrag.column ?? suffixCol,
             rawInput: raw
         )
@@ -267,11 +268,11 @@ public enum TargetParser {
             )
         }
 
-        let (cleanPath, suffixLine, suffixCol) = extractLineSuffixIfNeeded(resolved, fileExists: fileExists)
+        let (cleanPath, suffixLine, suffixEndLine, suffixCol) = extractLineSuffixIfNeeded(resolved, fileExists: fileExists)
         return OpenTarget(
             path: normalizePath(cleanPath),
             line: suffixLine,
-            endLine: nil,
+            endLine: suffixEndLine,
             column: suffixCol,
             rawInput: raw
         )
@@ -318,15 +319,15 @@ public enum TargetParser {
         return (nil, nil, nil)
     }
 
-    /// Extracts trailing `:line:col` or `:line` ONLY when the literal path does not exist
+    /// Extracts trailing `:line:col`, `:line-endLine`, or `:line` ONLY when the literal path does not exist
     /// and the stripped base path exists (or neither exists, so CLI dry-runs still parse `:line`).
     private static func extractLineSuffixIfNeeded(
         _ path: String,
         fileExists: FileExistsCheck
-    ) -> (path: String, line: Int?, column: Int?) {
+    ) -> (path: String, line: Int?, endLine: Int?, column: Int?) {
         // Never strip if the exact literal filename exists on disk!
         if fileExists(path) {
-            return (path, nil, nil)
+            return (path, nil, nil, nil)
         }
 
         // Try :line:col
@@ -335,7 +336,17 @@ public enum TargetParser {
            let col = Int(match[3]), col > 0 {
             let base = match[1]
             if fileExists(base) || !fileExists(path) {
-                return (base, line, col)
+                return (base, line, nil, col)
+            }
+        }
+
+        // Try :line-endLine
+        if let match = matchRegex(#"^(.+):(\d+)-(\d+)$"#, in: path),
+           let line = Int(match[2]), line > 0,
+           let endLine = Int(match[3]), endLine >= line {
+            let base = match[1]
+            if fileExists(base) || !fileExists(path) {
+                return (base, line, endLine, nil)
             }
         }
 
@@ -344,11 +355,11 @@ public enum TargetParser {
            let line = Int(match[2]), line > 0 {
             let base = match[1]
             if fileExists(base) || !fileExists(path) {
-                return (base, line, nil)
+                return (base, line, nil, nil)
             }
         }
 
-        return (path, nil, nil)
+        return (path, nil, nil, nil)
     }
 
     private static func expandTilde(_ path: String) -> String {

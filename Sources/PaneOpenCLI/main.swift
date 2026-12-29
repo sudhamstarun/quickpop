@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import PaneOpenCore
 
-private let version = "0.1.1"
+private let version = "0.1.2"
 
 @main
 struct PaneOpenCLI {

@@ -81,6 +81,50 @@ struct TmuxAndNeovimTests {
         ])
     }
 
+    @Test func buildPopupArguments() {
+        let target = OpenTarget(
+            path: "/tmp/demo/keymaps.lua",
+            line: 29,
+            rawInput: "/tmp/demo/keymaps.lua:29"
+        )
+        let args = TmuxController.buildOpenPaneArguments(
+            socketArgs: [],
+            direction: .popup,
+            splitSize: "",
+            session: "9",
+            clientName: "/dev/ttys004",
+            activePane: nil,
+            editorExecutable: "/opt/homebrew/bin/nvim",
+            editorName: "nvim",
+            target: target
+        )
+        #expect(args == [
+            "display-popup", "-E",
+            "-c", "/dev/ttys004",
+            "-d", "/tmp/demo",
+            "-w", "85%",
+            "-h", "85%",
+            "-T", " keymaps.lua ",
+            "/opt/homebrew/bin/nvim",
+            "+29",
+            "--",
+            "/tmp/demo/keymaps.lua",
+        ])
+
+        let customSize = TmuxController.buildOpenPaneArguments(
+            socketArgs: [],
+            direction: .popup,
+            splitSize: "70%",
+            session: "9",
+            clientName: "/dev/ttys004",
+            activePane: nil,
+            editorExecutable: "/opt/homebrew/bin/nvim",
+            editorName: "nvim",
+            target: target
+        )
+        #expect(customSize.contains("70%"))
+    }
+
     @Test func parseHyperlinksEnabled() {
         let disabled = """
         terminal-features[0] xterm*:clipboard:ccolour:cstyle:focus:title
