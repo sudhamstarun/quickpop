@@ -49,22 +49,27 @@ PaneOpen.app (native Swift, LSUIElement = true, exits after 3s idle)
 
 Requires **macOS 13+** (Apple Silicon or Intel), `tmux`, and `nvim` (0.7+). Zero external runtime dependencies (`duti` / `nvr` not required).
 
-### Option A: Homebrew (recommended)
-
 ```bash
-brew install --cask sudhamstarun/tap/paneopen
-paneopen setup
-```
-
-### Option B: Prebuilt binary installer (no Homebrew needed)
-
-```bash
+# 1. Download & verify the 692 KB universal macOS release into /Applications/PaneOpen.app (~2s)
 curl -fsSL https://raw.githubusercontent.com/sudhamstarun/paneopen/main/scripts/install.sh | bash
+
+# 2. Guided setup: enables tmux OSC 8 hyperlinks, backs up prior handlers, registers core UTIs
 paneopen setup
 ```
 
 <details>
-<summary>Option C: Build from source</summary>
+<summary>Alternative: Homebrew Cask</summary>
+
+```bash
+brew trust sudhamstarun/tap
+brew install --cask --no-quarantine sudhamstarun/tap/paneopen
+paneopen setup
+```
+
+</details>
+
+<details>
+<summary>Alternative: Build from source</summary>
 
 Requires Apple Command Line Tools (`swift`).
 
@@ -198,10 +203,9 @@ Then restart your `tmux` server (or run `tmux set -as terminal-features ",*:hype
 ## Clean Uninstall
 
 ```bash
-paneopen uninstall                                   # restores every original macOS handler from backup
-brew uninstall --cask paneopen                       # if installed via Homebrew
-# or, if installed via install.sh / make install:
+paneopen uninstall    # restores every original macOS handler from backup
 rm -rf /Applications/PaneOpen.app /usr/local/bin/paneopen ~/.local/bin/paneopen
+# (or `brew uninstall --cask paneopen` if installed via Homebrew)
 ```
 
 ## License
